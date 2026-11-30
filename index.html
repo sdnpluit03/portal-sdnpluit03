@@ -3187,7 +3187,7 @@
         // ==========================================
         const KNOWN_PEGAWAI_KEYS = new Set([
             'id', 'user_id', 'profile_id', 'created_at', 'updated_at',
-            'nama_lengkap', 'nama', 'nip', 'nuptk', 'nik', 'jenis_kelamin',
+            'nama_lengkap', 'nama', 'nip', 'nomor_induk_pegawai', 'nuptk', 'nik', 'jenis_kelamin',
             'tempat_lahir', 'tanggal_lahir', 'agama', 'status_kepegawaian',
             'jenis_ptk', 'jabatan', 'pangkat_golongan', 'golongan',
             'pendidikan_terakhir', 'pendidikan', 'no_hp', 'telepon', 'nomor_hp',
@@ -3267,7 +3267,7 @@
             document.getElementById('pg-user-id').value = pg?.user_id || pg?.profile_id || (isSelfMode && currentAuthUser ? currentAuthUser.id : '');
             document.getElementById('pg-nama').value = pg?.nama_lengkap || pg?.nama || (isSelfMode ? document.getElementById('user-name').textContent : '');
             document.getElementById('pg-jk').value = pg?.jenis_kelamin || extra.jenis_kelamin || '';
-            document.getElementById('pg-nip').value = pg?.nip || extra.nip || '';
+            document.getElementById('pg-nip').value = pg?.nomor_induk_pegawai || pg?.nip || extra.nip || '';
             document.getElementById('pg-nuptk').value = pg?.nuptk || extra.nuptk || '';
             document.getElementById('pg-nik').value = pg?.nik || extra.nik || '';
             document.getElementById('pg-tempat-lahir').value = pg?.tempat_lahir || extra.tempat_lahir || '';
@@ -3355,7 +3355,7 @@
                         <h3 class="text-xl font-extrabold text-slate-900">${escHtml(v('pg-nama'))}</h3>
                         <p class="text-sm text-slate-500 mt-0.5">${escHtml([v('pg-jenis-ptk'), v('pg-status-peg')].filter(Boolean).join(' • ')) || 'Jabatan belum diisi'}</p>
                         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 mt-4">
-                            ${it('NIP', v('pg-nip'))}${it('NUPTK', v('pg-nuptk'))}${it('Pangkat / golongan', v('pg-golongan'))}${it('Pendidikan terakhir', v('pg-pendidikan'))}
+                            ${it(v('pg-nip').replace(/\D/g, '').length >= 18 || !v('pg-nip') ? 'NIP' : 'No. Induk KKI', v('pg-nip'))}${it('NUPTK', v('pg-nuptk'))}${it('Pangkat / golongan', v('pg-golongan'))}${it('Pendidikan terakhir', v('pg-pendidikan'))}
                             ${it('Nomor HP', v('pg-hp'))}${it('Email', v('pg-email'))}${it('TMT pengangkatan', v('pg-tmt'))}${it('Alamat', v('pg-alamat'))}
                         </dl>
                     </div>
@@ -3404,7 +3404,7 @@
             const kw = (document.getElementById('search-pegawai')?.value || '').toLowerCase().trim();
             const list = allPegawai.filter(p =>
                 (p.nama_lengkap || p.nama || '').toLowerCase().includes(kw) ||
-                (p.nip || '').toLowerCase().includes(kw) ||
+                (p.nomor_induk_pegawai || p.nip || '').toLowerCase().includes(kw) ||
                 (p.jenis_ptk || p.jabatan || '').toLowerCase().includes(kw)
             );
             if (list.length === 0) {
@@ -3424,7 +3424,7 @@
                         </td>
                         <td class="px-5 py-3 font-bold text-slate-900">${escHtml(nama)}</td>
                         <td class="px-5 py-3 text-xs text-slate-600">
-                            <div>NIP: ${escHtml(p.nip) || '-'}</div>
+                            <div>NIP/KKI: ${escHtml(p.nomor_induk_pegawai || p.nip) || '-'}</div>
                             <div class="text-slate-400">NUPTK: ${escHtml(p.nuptk) || '-'}</div>
                         </td>
                         <td class="px-5 py-3 text-xs">
@@ -3521,7 +3521,7 @@
                 };
                 mapIfExists(['nama_lengkap', 'nama'], formValues.nama_lengkap);
                 mapIfExists(['jenis_kelamin'], formValues.jenis_kelamin);
-                mapIfExists(['nip'], formValues.nip);
+                mapIfExists(['nomor_induk_pegawai', 'nip'], formValues.nip);
                 mapIfExists(['nuptk'], formValues.nuptk);
                 mapIfExists(['nik'], formValues.nik);
                 mapIfExists(['tempat_lahir'], formValues.tempat_lahir);
@@ -4299,9 +4299,10 @@
         const px = v => { try { return typeof v === 'string' ? JSON.parse(v || '{}') : (v || {}); } catch (e) { return {}; } };
         const tglCetak = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
         async function getTtd(rombel) { const { data, error } = await db.rpc('info_ttd', { p_rombel: rombel }); return error ? {} : (data || {}); }
+        const nipLabel = o => { const v = String(o.nip || '').replace(/\D/g, ''); return v ? (v.length >= 18 ? 'NIP. ' : 'No. Induk KKI. ') + o.nip : '-'; };
         function ttdHtml(ttd) {
             const w = ttd.wali || {}, k = ttd.kepsek || {};
-            const col = (head, o) => `<div style="text-align:center;width:46%">${head}<div style="height:62px"></div><b><u>${escHtml(o.nama) || '..............................'}</u></b><br>NIP. ${escHtml(o.nip) || '-'}</div>`;
+            const col = (head, o) => `<div style="text-align:center;width:46%">${head}<div style="height:62px"></div><b><u>${escHtml(o.nama) || '..............................'}</u></b><br>${escHtml(nipLabel(o))}</div>`;
             return `<div style="display:flex;justify-content:space-between;margin-top:18px;font-size:10pt;page-break-inside:avoid"><div style="width:46%"><div style="height:1.3em"></div>${col('Wali Kelas,', w)}</div><div style="width:46%;text-align:center">Jakarta, ${tglCetak()}<br>${col('Kepala Sekolah,', k).replace('width:46%', 'width:100%')}</div></div>`;
         }
         function kopHtml() {

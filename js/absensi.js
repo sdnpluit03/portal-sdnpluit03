@@ -11,7 +11,7 @@ const abWhy = iso => (abDow(iso) === 0 || abDow(iso) === 6) ? 'Akhir pekan' : (a
 const abInp = 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm';
 
 window.openAbsensi = function() {
-    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'nilai', 'kunjungan', 'csv'].forEach(k => { const s = document.getElementById('section-' + k); if (s) s.classList.add('hidden'); });
+    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'nilai', 'kunjungan', 'csv', 'riwayat'].forEach(k => { const s = document.getElementById('section-' + k); if (s) s.classList.add('hidden'); });
     document.getElementById('section-absensi').classList.remove('hidden');
     initAbsensi();
     window.scrollTo({ top: 0, behavior: 'smooth' });

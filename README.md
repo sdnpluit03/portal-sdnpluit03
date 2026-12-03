@@ -1,4 +1,4 @@
-# Portal SDN Pluit 03 - V2 (rilis R1a: kode modular)
+# Portal SDN Pluit 03 - V2 (rilis R2: akun massal dan aktivasi)
 
 Perilaku aplikasi SAMA PERSIS dengan versi sebelumnya. Yang berubah hanya susunan file.
 

@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r1a">
+    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r2">
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
 
@@ -29,7 +29,7 @@
 
             <form id="login-form" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">Email (Guru/TU) atau NISN (Ortu)</label>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">NISN (Siswa/Ortu), NIP / NIKKI (Pegawai), atau Email</label>
                     <input type="text" id="email" required placeholder="Contoh: 3182418273 atau email@..."
                         class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm">
                 </div>
@@ -173,6 +173,7 @@
 
             <!-- SECTION 2: MANAJEMEN USER (KHUSUS ADMIN) -->
             <div id="section-users" class="hidden">
+                <div id="akun-massal"></div>
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -1286,6 +1287,19 @@
     </div>
 
     <!-- MODAL GANTI PASSWORD -->
+    <div id="aktivasi-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <form id="akt-form" class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div><h2 class="text-lg font-extrabold text-slate-900">Aktivasi akun</h2><p class="text-xs text-slate-500 mt-1">Halo <b id="akt-nama"></b>. Ini login pertama Anda: buktikan data diri dan ganti password supaya akun aman.</p></div>
+            <input id="akt-username" type="hidden">
+            <div id="akt-verif-wrap"><label id="akt-label" for="akt-verif" class="block text-xs font-bold text-slate-600 mb-1"></label><input id="akt-verif" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" autocomplete="off"></div>
+            <div><label for="akt-p1" class="block text-xs font-bold text-slate-600 mb-1">Password baru (minimal 8 karakter)</label><input id="akt-p1" type="password" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></div>
+            <div><label for="akt-p2" class="block text-xs font-bold text-slate-600 mb-1">Ulangi password baru</label><input id="akt-p2" type="password" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></div>
+            <p id="akt-msg" class="hidden"></p>
+            <button id="akt-submit" type="submit" class="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition">Aktifkan Akun</button>
+            <button id="akt-keluar" type="button" class="w-full text-xs font-bold text-slate-500 hover:text-slate-700">Keluar</button>
+        </form>
+    </div>
+
     <div id="pass-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
@@ -1311,19 +1325,20 @@
 
     <!-- AREA CETAK FORMAT S-4 (4 HALAMAN OTOMATIS SAAT PRINT) -->
     <div id="print-container"></div>
-    <script src="js/config.js?v=2.0.0-r1a"></script>
-    <script src="js/core.js?v=2.0.0-r1a"></script>
-    <script src="js/detail.js?v=2.0.0-r1a"></script>
-    <script src="js/foto.js?v=2.0.0-r1a"></script>
-    <script src="js/cetak-buku-induk.js?v=2.0.0-r1a"></script>
-    <script src="js/user-admin.js?v=2.0.0-r1a"></script>
-    <script src="js/pegawai.js?v=2.0.0-r1a"></script>
-    <script src="js/rombel.js?v=2.0.0-r1a"></script>
-    <script src="js/absensi.js?v=2.0.0-r1a"></script>
-    <script src="js/navigasi.js?v=2.0.0-r1a"></script>
-    <script src="js/nilai-cetak.js?v=2.0.0-r1a"></script>
-    <script src="js/kunjungan.js?v=2.0.0-r1a"></script>
-    <script src="js/csv.js?v=2.0.0-r1a"></script>
-    <script src="js/main.js?v=2.0.0-r1a"></script>
+    <script src="js/config.js?v=2.0.0-r2"></script>
+    <script src="js/core.js?v=2.0.0-r2"></script>
+    <script src="js/detail.js?v=2.0.0-r2"></script>
+    <script src="js/foto.js?v=2.0.0-r2"></script>
+    <script src="js/cetak-buku-induk.js?v=2.0.0-r2"></script>
+    <script src="js/user-admin.js?v=2.0.0-r2"></script>
+    <script src="js/pegawai.js?v=2.0.0-r2"></script>
+    <script src="js/rombel.js?v=2.0.0-r2"></script>
+    <script src="js/absensi.js?v=2.0.0-r2"></script>
+    <script src="js/navigasi.js?v=2.0.0-r2"></script>
+    <script src="js/nilai-cetak.js?v=2.0.0-r2"></script>
+    <script src="js/kunjungan.js?v=2.0.0-r2"></script>
+    <script src="js/csv.js?v=2.0.0-r2"></script>
+    <script src="js/aktivasi.js?v=2.0.0-r2"></script>
+    <script src="js/main.js?v=2.0.0-r2"></script>
 </body>
 </html>

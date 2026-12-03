@@ -106,13 +106,14 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
     let inputId = document.getElementById('email').value.trim();
     if (!inputId.includes('@')) {
-        inputId = inputId + '@siswa.sdnpluit03.sch.id';
+        const digit = inputId.replace(/\s/g, '');
+        inputId = digit + (/^(\d{7}|\d{18})$/.test(digit) ? '@pegawai.sdnpluit03.sch.id' : '@siswa.sdnpluit03.sch.id');
     }
     const password = document.getElementById('password').value;
 
     const { data, error } = await db.auth.signInWithPassword({ email: inputId, password });
     if (error) {
-        loginError.textContent = 'Login gagal: Email/NISN atau password salah.';
+        loginError.textContent = 'Login gagal: NISN/NIP/NIKKI atau password salah.';
         loginError.classList.remove('hidden');
         btnLogin.textContent = 'Masuk ke Portal →';
         btnLogin.disabled = false;
@@ -168,10 +169,11 @@ async function showDashboard(user) {
 
     const { data: profile } = await db
         .from('profiles')
-        .select('nama_lengkap, role')
+        .select('nama_lengkap, role, perlu_aktivasi, terverifikasi, gagal_verifikasi')
         .eq('id', user.id)
         .maybeSingle();
 
+    if (profile && profile.perlu_aktivasi) { tampilAktivasi(profile, user); return; }
     if (profile) {
         currentRole = (profile.role || 'siswa').toLowerCase();
         document.getElementById('user-name').textContent = profile.nama_lengkap || user.email;

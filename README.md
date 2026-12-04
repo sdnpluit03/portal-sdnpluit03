@@ -1,4 +1,4 @@
-# Portal SDN Pluit 03 - V2 (rilis R3: riwayat perubahan)
+# Portal SDN Pluit 03 - V2 (rilis R4: surat tugas)
 
 Perilaku aplikasi SAMA PERSIS dengan versi sebelumnya. Yang berubah hanya susunan file.
 

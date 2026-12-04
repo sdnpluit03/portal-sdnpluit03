@@ -8,11 +8,13 @@ const KNOWN_PEGAWAI_KEYS = new Set([
     'jenis_ptk', 'jabatan', 'pangkat_golongan', 'golongan',
     'pendidikan_terakhir', 'pendidikan', 'no_hp', 'telepon', 'nomor_hp',
     'email', 'alamat', 'tmt_pengangkatan', 'tmt', 'no_sk', 'sk_pengangkatan',
-    'foto_url', 'foto', 'avatar_url', 'data_tambahan'
+    'foto_url', 'foto', 'avatar_url', 'data_tambahan',
+    'nomor_unik_pendidik_dan_tenaga_kependidikan', 'nomor_induk_kependudukan', 'status_ptk', 'nomor_handphone',
+    'terhitung_mulai_tanggal_pengangkatan', 'nomor_surat_pengangkatan_pegawai_negeri_sipil'
 ]);
 
 function showPegawaiFullPage() {
-    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat'].forEach(t => {
+    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat'].forEach(t => {
         const sec = document.getElementById('section-' + t);
         if (sec) sec.classList.toggle('hidden', t !== 'profil-pegawai');
         const btn = document.getElementById('tab-btn-' + t);
@@ -84,20 +86,20 @@ function populatePegawaiModalForm(pg, isSelfMode) {
     document.getElementById('pg-nama').value = pg?.nama_lengkap || pg?.nama || (isSelfMode ? document.getElementById('user-name').textContent : '');
     document.getElementById('pg-jk').value = pg?.jenis_kelamin || extra.jenis_kelamin || '';
     document.getElementById('pg-nip').value = pg?.nomor_induk_pegawai || pg?.nip || extra.nip || '';
-    document.getElementById('pg-nuptk').value = pg?.nuptk || extra.nuptk || '';
-    document.getElementById('pg-nik').value = pg?.nik || extra.nik || '';
+    document.getElementById('pg-nuptk').value = pg?.nomor_unik_pendidik_dan_tenaga_kependidikan || pg?.nuptk || extra.nuptk || '';
+    document.getElementById('pg-nik').value = pg?.nomor_induk_kependudukan || pg?.nik || extra.nik || '';
     document.getElementById('pg-tempat-lahir').value = pg?.tempat_lahir || extra.tempat_lahir || '';
     document.getElementById('pg-tgl-lahir').value = pg?.tanggal_lahir || extra.tanggal_lahir || '';
     document.getElementById('pg-agama').value = pg?.agama || extra.agama || '';
-    document.getElementById('pg-status-peg').value = pg?.status_kepegawaian || extra.status_kepegawaian || '';
+    document.getElementById('pg-status-peg').value = pg?.status_ptk || pg?.status_kepegawaian || extra.status_kepegawaian || '';
     document.getElementById('pg-jenis-ptk').value = pg?.jenis_ptk || pg?.jabatan || extra.jenis_ptk || '';
     document.getElementById('pg-golongan').value = pg?.pangkat_golongan || pg?.golongan || extra.pangkat_golongan || '';
     document.getElementById('pg-pendidikan').value = pg?.pendidikan_terakhir || pg?.pendidikan || extra.pendidikan_terakhir || '';
-    document.getElementById('pg-hp').value = pg?.no_hp || pg?.nomor_hp || pg?.telepon || extra.no_hp || '';
+    document.getElementById('pg-hp').value = pg?.nomor_handphone || pg?.no_hp || pg?.nomor_hp || pg?.nomor_telepon || pg?.telepon || extra.no_hp || '';
     document.getElementById('pg-email').value = pg?.email || (isSelfMode && currentAuthUser ? currentAuthUser.email : '') || '';
     document.getElementById('pg-alamat').value = pg?.alamat || extra.alamat || '';
-    document.getElementById('pg-tmt').value = pg?.tmt_pengangkatan || pg?.tmt || extra.tmt_pengangkatan || '';
-    document.getElementById('pg-sk').value = pg?.no_sk || pg?.sk_pengangkatan || extra.no_sk || '';
+    document.getElementById('pg-tmt').value = pg?.terhitung_mulai_tanggal_pengangkatan || pg?.tmt_pengangkatan || pg?.tmt || extra.tmt_pengangkatan || '';
+    document.getElementById('pg-sk').value = pg?.nomor_surat_pengangkatan_pegawai_negeri_sipil || pg?.no_sk || pg?.sk_pengangkatan || extra.no_sk || '';
 
     setPegawaiPhotoPreview(getPegawaiFoto(pg));
 
@@ -338,20 +340,21 @@ document.getElementById('pegawai-form').addEventListener('submit', async (e) => 
         mapIfExists(['nama_lengkap', 'nama'], formValues.nama_lengkap);
         mapIfExists(['jenis_kelamin'], formValues.jenis_kelamin);
         mapIfExists(['nomor_induk_pegawai', 'nip'], formValues.nip);
-        mapIfExists(['nuptk'], formValues.nuptk);
-        mapIfExists(['nik'], formValues.nik);
+        mapIfExists(['nomor_unik_pendidik_dan_tenaga_kependidikan', 'nuptk'], formValues.nuptk);
+        mapIfExists(['nomor_induk_kependudukan', 'nik'], formValues.nik);
         mapIfExists(['tempat_lahir'], formValues.tempat_lahir);
         mapIfExists(['tanggal_lahir'], formValues.tanggal_lahir || null);
         mapIfExists(['agama'], formValues.agama);
-        mapIfExists(['status_kepegawaian'], formValues.status_kepegawaian);
+        mapIfExists(['status_ptk', 'status_kepegawaian'], formValues.status_kepegawaian);
         mapIfExists(['jenis_ptk', 'jabatan'], formValues.jenis_ptk);
         mapIfExists(['pangkat_golongan', 'golongan'], formValues.pangkat_golongan);
         mapIfExists(['pendidikan_terakhir', 'pendidikan'], formValues.pendidikan_terakhir);
-        mapIfExists(['no_hp', 'nomor_hp', 'telepon'], formValues.no_hp);
+        if (!sampleCols.includes('pendidikan_terakhir') && !sampleCols.includes('pendidikan')) prevExtra.pendidikan_terakhir = formValues.pendidikan_terakhir;
+        mapIfExists(['nomor_handphone', 'no_hp', 'nomor_hp', 'telepon'], formValues.no_hp);
         mapIfExists(['email'], formValues.email);
         mapIfExists(['alamat'], formValues.alamat);
-        mapIfExists(['tmt_pengangkatan', 'tmt'], formValues.tmt_pengangkatan || null);
-        mapIfExists(['no_sk', 'sk_pengangkatan'], formValues.no_sk);
+        mapIfExists(['terhitung_mulai_tanggal_pengangkatan', 'tmt_pengangkatan', 'tmt'], formValues.tmt_pengangkatan || null);
+        mapIfExists(['nomor_surat_pengangkatan_pegawai_negeri_sipil', 'no_sk', 'sk_pengangkatan'], formValues.no_sk);
         mapIfExists(['foto_url', 'foto', 'avatar_url'], uploadedFotoUrl);
         if (sampleCols.includes('user_id') && targetUserId) payload.user_id = targetUserId;
         if (sampleCols.includes('profile_id') && targetUserId) payload.profile_id = targetUserId;
@@ -384,7 +387,8 @@ document.getElementById('pegawai-form').addEventListener('submit', async (e) => 
 
     let res;
     if (pgId) {
-        res = await db.from('master_pegawai').update(payload).eq('id', pgId);
+        res = await db.from('master_pegawai').update(payload).eq('id', pgId).select('id');
+        if (!res.error && (!res.data || !res.data.length)) res = { error: { message: 'Perubahan tidak tersimpan (cek izin akses / RLS).' } };
     } else {
         res = await db.from('master_pegawai').insert([payload]);
     }

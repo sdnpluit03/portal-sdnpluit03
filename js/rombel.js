@@ -222,73 +222,48 @@ window.loadRombelByTA = async function() {
     await loadGuruRombelList(guruOpts);
 };
 
+let grMapel = 'PAI', grData = [], grGuru = [], grExtra = [];
+const grNorm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 async function loadGuruRombelList(guruOpts) {
-    const rSel = document.getElementById('gr-rombel-select');
-    const pSel = document.getElementById('gr-pegawai-select');
-    const tbody = document.getElementById('tabel-guru-rombel');
-    if (!rSel || !pSel || !tbody) return;
-
-    rSel.innerHTML = '<option value="">-- Pilih Rombel --</option>' +
-        currentRombelList.map(r => `<option value="${r.id}">${escHtml(r.nama_rombel)}</option>`).join('');
-    pSel.innerHTML = '<option value="">-- Pilih Guru --</option>' +
-        (guruOpts || []).map(g => `<option value="${g.id}">${escHtml(g.label)}</option>`).join('');
-
-    if (currentRombelList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada rombel pada TA ini.</td></tr>';
-        return;
-    }
-
-    const { data: grData, error } = await db
-        .from('guru_rombel')
-        .select('*')
-        .in('rombel_id', currentRombelList.map(r => r.id));
-
-    if (error) {
-        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-amber-700">Tabel guru_rombel belum dibuat (jalankan setup_rbac_guru_rombel.sql di Supabase).</td></tr>`;
-        return;
-    }
-
-    if (!grData || grData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada penugasan guru mapel / pendamping.</td></tr>';
-        return;
-    }
-
-    const rMap = Object.fromEntries(currentRombelList.map(r => [String(r.id), r.nama_rombel]));
-    const gMap = Object.fromEntries((guruOpts || []).map(g => [String(g.id), g.label]));
-
-    tbody.innerHTML = grData.map(item => `
-        <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-bold text-blue-900">${escHtml(rMap[String(item.rombel_id)] || item.rombel_id)}</td>
-            <td class="px-4 py-2.5 font-semibold text-slate-800">${escHtml(gMap[String(item.pegawai_id)] || item.pegawai_id)}</td>
-            <td class="px-4 py-2.5 text-slate-600">${escHtml(item.mata_pelajaran) || '-'}</td>
-            <td class="px-4 py-2.5 text-right">
-                <button onclick="hapusGuruRombel(${item.id})" class="text-xs font-bold text-red-600 hover:bg-red-50 px-2 py-1 rounded">Hapus</button>
-            </td>
-        </tr>
-    `).join('');
+    grGuru = guruOpts || [];
+    const box = document.getElementById('gr-grid'); if (!box) return;
+    if (currentRombelList.length === 0) { document.getElementById('gr-tabs').innerHTML = ''; box.innerHTML = '<p class="text-sm text-slate-400 col-span-full">Belum ada rombel pada TA ini.</p>'; return; }
+    const { data, error } = await db.from('guru_rombel').select('*').in('rombel_id', currentRombelList.map(r => r.id));
+    if (error) { box.innerHTML = `<p class="text-sm text-amber-700 col-span-full">Gagal memuat penugasan: ${escHtml(error.message)}</p>`; return; }
+    grData = data || []; grRender();
 }
-
-window.tambahGuruRombel = async function() {
-    const rombelId = document.getElementById('gr-rombel-select').value;
-    const pegawaiId = document.getElementById('gr-pegawai-select').value;
-    const mapel = document.getElementById('gr-mapel-input').value.trim();
-
-    if (!rombelId || !pegawaiId) {
-        alert('Pilih Rombel dan Guru terlebih dahulu!');
-        return;
-    }
-
-    const { error } = await db.from('guru_rombel').upsert([{
-        rombel_id: parseInt(rombelId, 10),
-        pegawai_id: parseInt(pegawaiId, 10),
-        mata_pelajaran: mapel || null
-    }], { onConflict: 'rombel_id,pegawai_id' });
-
-    if (error) alert('Gagal menugaskan guru: ' + error.message);
-    else {
-        document.getElementById('gr-mapel-input').value = '';
-        await loadRombelByTA();
-    }
+function grRender() {
+    const set = new Set(['PAI', 'PJOK', ...grExtra]); grData.forEach(r => grNorm(r.mata_pelajaran).forEach(m => set.add(m)));
+    const list = [...set]; if (!list.includes(grMapel)) grMapel = list[0];
+    const isi = m => currentRombelList.filter(r => grData.some(x => x.rombel_id === r.id && grNorm(x.mata_pelajaran).includes(m))).length;
+    document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(m)} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
+        + `<button type="button" onclick="grTambahMapel()" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">+ Mapel lain</button>`;
+    const urut = currentRombelList.slice().sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
+    document.getElementById('gr-grid').innerHTML = urut.map(r => {
+        const cur = grData.find(x => x.rombel_id === r.id && grNorm(x.mata_pelajaran).includes(grMapel));
+        return `<label class="block rounded-xl border ${cur ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3"><span class="block text-sm font-extrabold text-blue-900 mb-1">${escHtml(r.nama_rombel)}</span>
+            <select onchange="grAtur(${r.id}, this.value)" aria-label="Guru ${escHtml(grMapel)} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${grGuru.map(g => `<option value="${g.id}" ${cur && cur.pegawai_id === g.id ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
+    }).join('');
+    const tanpa = grData.filter(x => grNorm(x.mata_pelajaran).length === 0), gm = Object.fromEntries(grGuru.map(g => [g.id, g.label])), rm = Object.fromEntries(currentRombelList.map(r => [r.id, r.nama_rombel]));
+    document.getElementById('gr-lain').innerHTML = tanpa.length ? `<div class="font-bold text-slate-600 mb-1">Penugasan tanpa mapel (${tanpa.length}):</div>` + tanpa.map(x => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1 mr-1 mb-1">${escHtml(rm[x.rombel_id] || x.rombel_id)} - ${escHtml(gm[x.pegawai_id] || x.pegawai_id)} <button onclick="hapusGuruRombel(${x.id})" class="text-red-600 font-bold" aria-label="Hapus">&times;</button></span>`).join('') : '';
+}
+window.grPilihMapel = m => { grMapel = m; grRender(); };
+window.grTambahMapel = function() { const m = (prompt('Nama mapel (mis. Bahasa Inggris, Koding):') || '').trim(); if (!m || m.includes(',')) return; if (!grExtra.includes(m)) grExtra.push(m); grMapel = m; grRender(); };
+window.grAtur = async function(rombelId, pegawaiId) {
+    try {
+        const sisa = async row => { const rest = grNorm(row.mata_pelajaran).filter(m => m !== grMapel);
+            const q = rest.length ? db.from('guru_rombel').update({ mata_pelajaran: rest.join(', ') }).eq('id', row.id).select('id') : db.from('guru_rombel').delete().eq('id', row.id).select('id');
+            const { data, error } = await q; if (error || !data || !data.length) throw new Error(error ? error.message : 'tidak tersimpan (cek izin)'); };
+        const baru = pegawaiId ? parseInt(pegawaiId, 10) : null;
+        for (const row of grData.filter(x => x.rombel_id === rombelId && grNorm(x.mata_pelajaran).includes(grMapel) && x.pegawai_id !== baru)) await sisa(row);
+        if (baru) {
+            const ada = grData.find(x => x.rombel_id === rombelId && x.pegawai_id === baru);
+            const q = ada ? db.from('guru_rombel').update({ mata_pelajaran: [...new Set([...grNorm(ada.mata_pelajaran), grMapel])].join(', ') }).eq('id', ada.id).select('id')
+                : db.from('guru_rombel').insert([{ rombel_id: rombelId, pegawai_id: baru, mata_pelajaran: grMapel }]).select('id');
+            const { data, error } = await q; if (error || !data || !data.length) throw new Error(error ? error.message : 'tidak tersimpan (cek izin)');
+        }
+    } catch (e) { alert('Gagal menyimpan penugasan: ' + e.message); }
+    await loadRombelByTA();
 };
 
 window.hapusGuruRombel = async function(id) {
@@ -480,7 +455,7 @@ window.eksekusiPenempatanSiswa = async function() {
 
 document.getElementById('search-input').addEventListener('input', applyFilter);
 document.getElementById('filter-rombel').addEventListener('change', applyFilter);
-document.getElementById('search-user').addEventListener('input', renderUsers);
+document.getElementById('search-user').addEventListener('input', () => { clearTimeout(window.__uTimer); window.__uTimer = setTimeout(() => loadUsers(true), 300); });
 document.getElementById('search-pegawai').addEventListener('input', renderPegawaiTable);
 document.getElementById('btn-refresh').addEventListener('click', loadSiswa);
 document.getElementById('btn-prev').addEventListener('click', () => { currentPage--; renderTable(); });

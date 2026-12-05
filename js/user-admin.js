@@ -1,23 +1,32 @@
 // ==========================================
 // MANAJEMEN USER & RESET PASSWORD (ADMIN)
 // ==========================================
-window.loadUsers = async function() {
+let uPage = 0, uTotal = 0; const U_SIZE = 50;
+window.loadUsers = async function(resetPage) {
     if (currentRole !== 'admin') return;
-    renderAkunMassal();
-    const tbody = document.getElementById('tabel-users');
+    renderAkunMassal(); if (resetPage === true) uPage = 0;
+    const tbody = document.getElementById('tabel-users'), g = id => (document.getElementById(id) || {}).value || '';
     tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-8 text-center text-slate-400">Memuat daftar user...</td></tr>';
-    const { data, error } = await db.from('profiles').select('*').order('nama_lengkap', { ascending: true });
-    if (error) {
-        tbody.innerHTML = `<tr><td colspan="3" class="px-5 py-8 text-center text-red-500">Error: ${error.message}</td></tr>`;
-        return;
-    }
-    allUsers = data || [];
-    renderUsers();
+    let q = db.from('profiles').select('*', { count: 'exact' }).order('nama_lengkap', { ascending: true }).order('id').range(uPage * U_SIZE, uPage * U_SIZE + U_SIZE - 1);
+    if (g('filter-role')) q = q.eq('role', g('filter-role'));
+    const st = g('filter-status');
+    if (st === 'aktif') q = q.eq('perlu_aktivasi', false); else if (st === 'belum') q = q.eq('perlu_aktivasi', true).lt('gagal_verifikasi', 5); else if (st === 'terkunci') q = q.eq('perlu_aktivasi', true).gte('gagal_verifikasi', 5);
+    const kw = g('search-user').replace(/[,()%*]/g, ' ').trim(); if (kw) q = q.or(`nama_lengkap.ilike.%${kw}%,nip_atau_nisn.ilike.%${kw}%`);
+    const { data, error, count } = await q;
+    if (error) { tbody.innerHTML = `<tr><td colspan="3" class="px-5 py-8 text-center text-red-500">Error: ${escHtml(error.message)}</td></tr>`; return; }
+    allUsers = data || []; uTotal = count || 0;
+    if (!allUsers.length && uPage > 0) { uPage = 0; return loadUsers(); }
+    renderUsers(); renderUserPager();
 };
+window.userHalaman = function(d) { uPage = Math.max(0, uPage + d); loadUsers(); };
+function renderUserPager() {
+    const el = document.getElementById('users-pager'); if (!el) return;
+    const dari = uTotal ? uPage * U_SIZE + 1 : 0, sampai = Math.min(uTotal, (uPage + 1) * U_SIZE), cls = 'px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40';
+    el.innerHTML = `<span>Menampilkan <b class="text-slate-700">${dari}-${sampai}</b> dari <b class="text-slate-700">${uTotal.toLocaleString('id-ID')}</b> akun</span><span class="flex gap-2"><button class="${cls}" ${uPage === 0 ? 'disabled' : ''} onclick="userHalaman(-1)">&lsaquo; Sebelumnya</button><button class="${cls}" ${sampai >= uTotal ? 'disabled' : ''} onclick="userHalaman(1)">Berikutnya &rsaquo;</button></span>`;
+}
 
 function renderUsers() {
-    const kw = document.getElementById('search-user').value.toLowerCase().trim();
-    const list = allUsers.filter(u => (u.nama_lengkap || '').toLowerCase().includes(kw) || (u.role || '').toLowerCase().includes(kw));
+    const list = allUsers;
     const tbody = document.getElementById('tabel-users');
     if (list.length === 0) {
         tbody.innerHTML = '<tr><td colspan="3" class="px-5 py-8 text-center text-slate-400">User tidak ditemukan.</td></tr>';
@@ -25,7 +34,7 @@ function renderUsers() {
     }
     tbody.innerHTML = list.map(u => `
         <tr class="hover:bg-slate-50">
-            <td class="px-5 py-3 font-bold text-slate-900">${escHtml(u.nama_lengkap) || '-'}</td>
+            <td class="px-5 py-3 font-bold text-slate-900">${escHtml(u.nama_lengkap) || '-'}<div class="text-[11px] font-normal text-slate-500">${escHtml(u.nip_atau_nisn) || ''}</div></td>
             <td class="px-5 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase bg-blue-50 text-blue-700">${escHtml(u.role)}</span> ${akunStatus(u)}</td>
             <td class="px-5 py-3 text-right whitespace-nowrap">
                 <select onchange="updateUserRole('${u.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white">

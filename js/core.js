@@ -191,7 +191,7 @@ async function showDashboard(user) {
 
 window.switchTab = function(tab) {
     if (currentRole !== 'admin') return;
-    const tabs = ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat'];
+    const tabs = ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat', 'mutasi'];
     tabs.forEach(t => {
         const sec = document.getElementById('section-' + t);
         const btn = document.getElementById('tab-btn-' + t);

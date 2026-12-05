@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r4">
+    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r5">
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
 
@@ -181,8 +181,10 @@
                             <p class="text-xs text-slate-500">Ubah hak akses (Admin / Guru / Tendik / Siswa) atau reset password user.</p>
                         </div>
                         <div class="flex gap-2">
-                            <input type="text" id="search-user" placeholder="Cari nama user..."
+                            <input type="text" id="search-user" placeholder="Cari nama atau NISN/NIP..."
                                 class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 outline-none">
+                            <select id="filter-role" onchange="loadUsers(true)" aria-label="Filter role" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">Semua role</option><option value="admin">Admin</option><option value="guru">Guru</option><option value="tendik">Tendik</option><option value="siswa">Siswa</option></select>
+                            <select id="filter-status" onchange="loadUsers(true)" aria-label="Filter status" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="belum">Belum aktif</option><option value="terkunci">Terkunci</option></select>
                             <button onclick="loadUsers()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition">
                                 Refresh
                             </button>
@@ -202,6 +204,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <div id="users-pager" class="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"></div>
                 </div>
             </div>
 
@@ -292,52 +295,13 @@
                     </div>
                 </div>
 
-                <!-- Panel Penugasan Guru Mapel / Pendamping per Rombel -->
+                <!-- Panel Penugasan Guru Mapel per Mapel -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-                    <div>
-                        <h3 class="font-extrabold text-slate-900 text-base">Penugasan Guru Mapel / Guru Pendamping per Rombel</h3>
-                        <p class="text-xs text-slate-500">Tugaskan guru mapel (PAI, Pendidikan Pancasila, B. Indonesia, Matematika, IPAS, PJOK, Seni Budaya, B. Inggris, Koding &amp; KA, Mulok) ke rombel tertentu agar dapat membantu input nilai &amp; perkembangan siswa di rombel tersebut.</p>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Rombel (TA Terpilih)</label>
-                            <select id="gr-rombel-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-                                <option value="">-- Pilih Rombel --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Guru Mapel / Pendamping</label>
-                            <select id="gr-pegawai-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-                                <option value="">-- Pilih Guru --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">Keterangan / Mapel</label>
-                            <input type="text" id="gr-mapel-input" placeholder="Contoh: PJOK / PAI / B. Inggris / Koding"
-                                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <button onclick="tambahGuruRombel()"
-                                class="w-full bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition">
-                                + Tugaskan Guru
-                            </button>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-2.5">Rombel</th>
-                                    <th class="px-4 py-2.5">Guru Mapel / Pendamping</th>
-                                    <th class="px-4 py-2.5">Keterangan Mapel</th>
-                                    <th class="px-4 py-2.5 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabel-guru-rombel" class="divide-y divide-slate-100">
-                                <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Memuat penugasan guru mapel...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <div><h3 class="font-extrabold text-slate-900 text-base">Guru Mapel per Rombel</h3>
+                        <p class="text-xs text-slate-500">Pilih mapel, lalu pilih gurunya untuk setiap rombel. Perubahan langsung tersimpan.</p></div>
+                    <div id="gr-tabs" class="flex flex-wrap items-center gap-2"></div>
+                    <div id="gr-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"><p class="text-sm text-slate-400 col-span-full">Memuat penugasan guru mapel...</p></div>
+                    <div id="gr-lain" class="text-xs text-slate-500"></div>
                 </div>
 
                 <!-- Panel Migrasi Langsung vs Acak Siswa per Tingkat -->
@@ -432,6 +396,8 @@
             <div id="section-riwayat" class="hidden"><div id="rw-body"></div></div>
 
             <div id="section-surat" class="hidden"><div id="sr-body"></div></div>
+
+            <div id="section-mutasi" class="hidden"><div id="mt-body"></div></div>
 
             <div id="section-nilai" class="hidden space-y-5">
                 <div><h2 class="text-xl font-extrabold text-slate-900">Input Nilai</h2><p class="text-xs text-slate-500">Isi nilai satu kelas sekaligus. KKM diisi sekali per mata pelajaran.</p></div>
@@ -602,13 +568,46 @@
                 </div>
             </div>
         </main>
-<footer id="app-footer" class="bg-slate-900 text-slate-300 mt-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid md:grid-cols-3 gap-8 text-sm">
-            <div><h3 class="font-extrabold text-white mb-2">SDN PLUIT 03</h3><p class="leading-relaxed">Jl. Komp. Nelayan Muara Angke Rt.001/001<br>Kelurahan Pluit, Penjaringan,<br>Jakarta Utara 14450</p><a href="https://www.google.com/maps/search/?api=1&query=SDN+Pluit+03+Jakarta+Utara" target="_blank" rel="noopener" class="inline-block mt-3 mr-4 font-bold text-amber-400 hover:text-amber-300">Buka di Google Maps &rarr;</a><a href="https://sdnpluit03.github.io/web-sdnpluit03/" class="inline-block mt-3 font-bold text-amber-400 hover:text-amber-300">Kunjungi web sekolah &rarr;</a></div>
-            <div><h3 class="font-extrabold text-white mb-2">Jam Layanan TU</h3><p>Senin &ndash; Jumat: 07.00 &ndash; 15.00 WIB<br>Sabtu &amp; Minggu: Tutup</p></div>
-            <div><h3 class="font-extrabold text-white mb-2">Hubungi Kami</h3><p>Email: sdnegeripluit3@gmail.com<br>Telepon: 0813 4567 8910</p></div>
+<footer id="app-footer" class="bg-slate-900 text-slate-300 py-16 mt-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-10">
+            <div>
+                <h3 class="text-white font-extrabold text-xl mb-3">SDN PLUIT 03</h3>
+                <p class="text-sm text-slate-400 leading-relaxed">
+                    Jl. Komp. Nelayan Muara Angke Rt.001/001<br>
+                    Kelurahan Pluit, Penjaringan,<br>
+                    Jakarta Utara 14450
+                </p>
+                <a href="https://www.google.com/maps/search/?api=1&query=SDN+Pluit+03+Jakarta+Utara" target="_blank" rel="noopener" class="inline-block mt-3 text-sm font-semibold text-amber-300 hover:text-amber-200 transition">Buka di Google Maps &rarr;</a>
+            </div>
+            <div>
+                <h4 class="text-white font-bold text-sm uppercase tracking-wider mb-3">Jam Layanan TU</h4>
+                <ul class="text-sm text-slate-400 space-y-1.5">
+                    <li>Senin – Jumat: 07.00 – 15.00 WIB</li>
+                    <li>Sabtu &amp; Minggu: Tutup</li>
+                </ul>
+                <p id="open-status" class="mt-3 inline-flex items-center gap-2 text-xs font-semibold rounded-full px-3 py-1 bg-slate-800 text-slate-400"></p>
+            </div>
+            <div>
+                <h4 class="text-white font-bold text-sm uppercase tracking-wider mb-3">Hubungi Kami</h4>
+                <ul id="cms-contact-list" class="text-sm text-slate-400 space-y-1.5">
+                    <li id="cms-email-wrap">Email: <a id="cms-email-tu" href="mailto:sdnegeripluit3@gmail.com" class="hover:text-white hover:underline">sdnegeripluit3@gmail.com</a></li>
+                    <li id="cms-telepon-wrap" class="hidden">Telepon: <a id="cms-telepon-tu" href="tel:081345678910" class="hover:text-white hover:underline">0813 4567 8910</a></li>
+                </ul>
+                <div id="cms-social-wrap" class="mt-4 flex flex-wrap items-center gap-2.5">
+                    <a id="cms-ig-link" href="https://www.instagram.com/officialsdnpluit03/" target="_blank" rel="noopener noreferrer"
+                       aria-label="Instagram resmi SDN Pluit 03"
+                       title="Instagram @officialsdnpluit03"
+                       class="group inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-800 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 text-slate-300 hover:text-white border border-slate-700/80 hover:border-transparent transition-all duration-300 hover:-translate-y-0.5 shadow-sm">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
         </div>
-        <div class="border-t border-slate-800 text-center text-xs text-slate-500 py-4 px-4">&copy; 2026 SDN Pluit 03 Jakarta Utara. Dikembangkan oleh Zaq.</div>
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-8 border-t border-slate-800 text-center text-xs text-slate-500">
+            &copy; <span id="year">2026</span> SDN Pluit 03 Jakarta Utara. Dikembangkan oleh Zaq.
+        </div>
     </footer>
         </div>
     </div>
@@ -1329,22 +1328,23 @@
 
     <!-- AREA CETAK FORMAT S-4 (4 HALAMAN OTOMATIS SAAT PRINT) -->
     <div id="print-container"></div>
-    <script src="js/config.js?v=2.0.0-r4"></script>
-    <script src="js/core.js?v=2.0.0-r4"></script>
-    <script src="js/detail.js?v=2.0.0-r4"></script>
-    <script src="js/foto.js?v=2.0.0-r4"></script>
-    <script src="js/cetak-buku-induk.js?v=2.0.0-r4"></script>
-    <script src="js/user-admin.js?v=2.0.0-r4"></script>
-    <script src="js/pegawai.js?v=2.0.0-r4"></script>
-    <script src="js/rombel.js?v=2.0.0-r4"></script>
-    <script src="js/absensi.js?v=2.0.0-r4"></script>
-    <script src="js/navigasi.js?v=2.0.0-r4"></script>
-    <script src="js/nilai-cetak.js?v=2.0.0-r4"></script>
-    <script src="js/kunjungan.js?v=2.0.0-r4"></script>
-    <script src="js/csv.js?v=2.0.0-r4"></script>
-    <script src="js/aktivasi.js?v=2.0.0-r4"></script>
-    <script src="js/riwayat.js?v=2.0.0-r4"></script>
-    <script src="js/surat.js?v=2.0.0-r4"></script>
-    <script src="js/main.js?v=2.0.0-r4"></script>
+    <script src="js/config.js?v=2.0.0-r5"></script>
+    <script src="js/core.js?v=2.0.0-r5"></script>
+    <script src="js/detail.js?v=2.0.0-r5"></script>
+    <script src="js/foto.js?v=2.0.0-r5"></script>
+    <script src="js/cetak-buku-induk.js?v=2.0.0-r5"></script>
+    <script src="js/user-admin.js?v=2.0.0-r5"></script>
+    <script src="js/pegawai.js?v=2.0.0-r5"></script>
+    <script src="js/rombel.js?v=2.0.0-r5"></script>
+    <script src="js/absensi.js?v=2.0.0-r5"></script>
+    <script src="js/navigasi.js?v=2.0.0-r5"></script>
+    <script src="js/nilai-cetak.js?v=2.0.0-r5"></script>
+    <script src="js/kunjungan.js?v=2.0.0-r5"></script>
+    <script src="js/csv.js?v=2.0.0-r5"></script>
+    <script src="js/aktivasi.js?v=2.0.0-r5"></script>
+    <script src="js/riwayat.js?v=2.0.0-r5"></script>
+    <script src="js/surat.js?v=2.0.0-r5"></script>
+    <script src="js/mutasi.js?v=2.0.0-r5"></script>
+    <script src="js/main.js?v=2.0.0-r5"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ const KNOWN_PEGAWAI_KEYS = new Set([
 ]);
 
 function showPegawaiFullPage() {
-    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat'].forEach(t => {
+    ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat', 'mutasi'].forEach(t => {
         const sec = document.getElementById('section-' + t);
         if (sec) sec.classList.toggle('hidden', t !== 'profil-pegawai');
         const btn = document.getElementById('tab-btn-' + t);

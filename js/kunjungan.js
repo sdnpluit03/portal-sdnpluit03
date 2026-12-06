@@ -19,6 +19,7 @@ window.initKunjungan = async function() {
     if (r.error) return kjShell(`<div class="p-6 text-sm text-red-600">Gagal memuat: ${escHtml(r.error.message)}<br>Pastikan kunjungan_setup.sql sudah dijalankan.</div>`);
     kj.rows = r.data || []; kj.tpl = tp.data || []; kj.pet = p.data || [];
     kjList();
+    if (window.__prefillSiswa && window.__prefillSiswa.tujuan === 'kunjungan') { const id = window.__prefillSiswa.id; window.__prefillSiswa = null; kjForm(); kjPrefill(id); }
 };
 
 window.kjList = function() {
@@ -302,3 +303,5 @@ window.kjSusulRtrw = async function(id) {
         Object.assign(r, { foto_rtrw: path, st_rtrw: 'Sudah ada', rtrw_nama: nama }); alert('Foto RT/RW tersimpan.'); kjDetail(id);
     } catch (e) { alert('Gagal mengirim foto RT/RW: ' + e.message); }
 };
+
+window.kjPrefill = function(id) { const s = allSiswa.find(x => x.id === id); if (!s) return; document.getElementById('kj-siswa').value = s.nama_lengkap_siswa + ' (' + s.rombel_saat_ini + ')'; kjPilihSiswa(); };

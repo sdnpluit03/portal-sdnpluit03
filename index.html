@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r5">
+    <link rel="stylesheet" href="assets/app.css?v=2.0.0-r6">
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
 
@@ -399,6 +399,8 @@
 
             <div id="section-mutasi" class="hidden"><div id="mt-body"></div></div>
 
+            <div id="section-dashboard" class="hidden"><div id="ds-body"></div></div>
+
             <div id="section-nilai" class="hidden space-y-5">
                 <div><h2 class="text-xl font-extrabold text-slate-900">Input Nilai</h2><p class="text-xs text-slate-500">Isi nilai satu kelas sekaligus. KKM diisi sekali per mata pelajaran.</p></div>
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
@@ -425,6 +427,7 @@
                     <div class="flex gap-1.5 sm:ml-auto">
                         <button id="ab-tab-input" onclick="abView('input')">Input harian</button>
                         <button id="ab-tab-rekap" onclick="abView('rekap')">Rekap bulanan</button>
+                        <button id="ab-tab-semester" onclick="abView('semester')">Rekap semester</button>
                         <button id="ab-tab-libur" onclick="abView('libur')">Hari libur</button>
                     </div>
                 </div>
@@ -1328,23 +1331,24 @@
 
     <!-- AREA CETAK FORMAT S-4 (4 HALAMAN OTOMATIS SAAT PRINT) -->
     <div id="print-container"></div>
-    <script src="js/config.js?v=2.0.0-r5"></script>
-    <script src="js/core.js?v=2.0.0-r5"></script>
-    <script src="js/detail.js?v=2.0.0-r5"></script>
-    <script src="js/foto.js?v=2.0.0-r5"></script>
-    <script src="js/cetak-buku-induk.js?v=2.0.0-r5"></script>
-    <script src="js/user-admin.js?v=2.0.0-r5"></script>
-    <script src="js/pegawai.js?v=2.0.0-r5"></script>
-    <script src="js/rombel.js?v=2.0.0-r5"></script>
-    <script src="js/absensi.js?v=2.0.0-r5"></script>
-    <script src="js/navigasi.js?v=2.0.0-r5"></script>
-    <script src="js/nilai-cetak.js?v=2.0.0-r5"></script>
-    <script src="js/kunjungan.js?v=2.0.0-r5"></script>
-    <script src="js/csv.js?v=2.0.0-r5"></script>
-    <script src="js/aktivasi.js?v=2.0.0-r5"></script>
-    <script src="js/riwayat.js?v=2.0.0-r5"></script>
-    <script src="js/surat.js?v=2.0.0-r5"></script>
-    <script src="js/mutasi.js?v=2.0.0-r5"></script>
-    <script src="js/main.js?v=2.0.0-r5"></script>
+    <script src="js/config.js?v=2.0.0-r6"></script>
+    <script src="js/core.js?v=2.0.0-r6"></script>
+    <script src="js/detail.js?v=2.0.0-r6"></script>
+    <script src="js/foto.js?v=2.0.0-r6"></script>
+    <script src="js/cetak-buku-induk.js?v=2.0.0-r6"></script>
+    <script src="js/user-admin.js?v=2.0.0-r6"></script>
+    <script src="js/pegawai.js?v=2.0.0-r6"></script>
+    <script src="js/rombel.js?v=2.0.0-r6"></script>
+    <script src="js/absensi.js?v=2.0.0-r6"></script>
+    <script src="js/navigasi.js?v=2.0.0-r6"></script>
+    <script src="js/nilai-cetak.js?v=2.0.0-r6"></script>
+    <script src="js/kunjungan.js?v=2.0.0-r6"></script>
+    <script src="js/csv.js?v=2.0.0-r6"></script>
+    <script src="js/aktivasi.js?v=2.0.0-r6"></script>
+    <script src="js/riwayat.js?v=2.0.0-r6"></script>
+    <script src="js/surat.js?v=2.0.0-r6"></script>
+    <script src="js/mutasi.js?v=2.0.0-r6"></script>
+    <script src="js/dashboard.js?v=2.0.0-r6"></script>
+    <script src="js/main.js?v=2.0.0-r6"></script>
 </body>
 </html>

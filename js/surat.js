@@ -19,6 +19,7 @@ window.initSurat = async function() {
         srCan() ? db.from('surat_jenis').select('*').eq('jenis', 'ST').maybeSingle() : Promise.resolve({ data: null })]);
     if (r.error) return srShell(`<div class="p-6 text-sm text-red-600">Gagal memuat: ${escHtml(r.error.message)}<br>Pastikan r4_surat.sql sudah dijalankan.</div>`);
     sr.rows = r.data || []; sr.pet = p.data || []; sr.jenis = j.data || null; srList();
+    if (window.__prefillSiswa && window.__prefillSiswa.tujuan === 'surat') { const id = window.__prefillSiswa.id; window.__prefillSiswa = null; await srForm(); srPrefill(id); }
 };
 window.srList = function() {
     const th = [...new Set(sr.rows.map(x => x.tahun))].sort().reverse();
@@ -125,3 +126,5 @@ window.srCetak = async function(id) {
         <div style="margin-left:55%;margin-top:18pt;page-break-inside:avoid"><div>Dikeluarkan di ${escHtml(r.kota || 'Jakarta')}</div><div>pada Tanggal ${escHtml(srTgl(r.tanggal_surat))}</div><div style="margin-top:6pt">Kepala SDN PLUIT 03,</div><div style="height:90px"></div><div style="font-weight:bold;text-decoration:underline">${escHtml((k.nama || '..............................').toUpperCase())}</div><div>NIP. ${escHtml(k.nip) || '-'}</div></div></div>`;
     printWhenReady();
 };
+
+window.srPrefill = function(id) { const s = allSiswa.find(x => x.id === id); if (!s) return; document.getElementById('sf-siswa').value = s.nama_lengkap_siswa + ' (' + s.rombel_saat_ini + ')'; srPilihSiswa(); };

@@ -1,4 +1,4 @@
-# Portal SDN Pluit 03 - V2 (rilis R6: dashboard dan penguatan absensi)
+# Portal SDN Pluit 03 - V2 (rilis R6.1: dashboard dan penguatan absensi)
 
 Perilaku aplikasi SAMA PERSIS dengan versi sebelumnya. Yang berubah hanya susunan file.
 

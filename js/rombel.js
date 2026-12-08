@@ -222,73 +222,139 @@ window.loadRombelByTA = async function() {
     await loadGuruRombelList(guruOpts);
 };
 
-let grMapel = 'PAI', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInfo = '';
+// ==========================================
+// GURU MAPEL PER ROMBEL (terikat ke rombel -> tahun ajaran)
+// Relasi: guru_rombel.rombel_id -> rombel.id -> rombel.tahun_ajaran_id, guru_rombel.pegawai_id -> master_pegawai.id
+// Semua perbandingan ID memakai String() supaya aman untuk ID angka maupun UUID.
+// ==========================================
+let grMapel = 'PAI', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInfo = null, grBusy = false, grKol = 'mata_pelajaran';
+const grS = v => (v === null || v === undefined) ? '' : String(v);
 const grNorm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 // nama mapel dari data lama disamakan: "Pendidikan Agama Islam" -> PAI, "Penjaskes/Olahraga" -> PJOK
 const grCanon = m => { const x = String(m).trim().toLowerCase(); if (x === 'pai' || x.includes('agama')) return 'PAI'; if (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga')) return 'PJOK'; return String(m).trim(); };
-const grHas = (row, m) => grNorm(row.mata_pelajaran).some(x => grCanon(x) === m);
-const grSaved = (rombelId, m) => { const row = grData.find(x => x.rombel_id === rombelId && grHas(x, m)); return row ? String(row.pegawai_id) : ''; };
+const grHas = (row, m) => grNorm(row[grKol]).some(x => grCanon(x) === m);
+const grSaved = (rombelId, m) => { const row = grData.find(x => grS(x.rombel_id) === grS(rombelId) && grHas(x, m)); return row ? grS(row.pegawai_id) : ''; };
 const grNilai = (rombelId, m) => { const k = m + '|' + rombelId; return k in grDraft ? grDraft[k] : grSaved(rombelId, m); };
+const grKey = k => { const i = k.lastIndexOf('|'); return { m: k.slice(0, i), rid: k.slice(i + 1) }; };
+// kembalikan ID ke tipe aslinya (angka/UUID) saat menulis ke database
+const grRawPegawai = v => { const p = allPegawai.find(x => grS(x.id) === grS(v)); if (p) return p.id; return /^\d+$/.test(grS(v)) ? parseInt(v, 10) : v; };
+const grRombel = rid => currentRombelList.find(r => grS(r.id) === grS(rid));
+const grTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
+
+function grToast(teks, ok) {
+    const el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    el.className = 'fixed bottom-6 right-6 z-[9999] px-5 py-3 rounded-xl shadow-lg text-sm font-bold text-white ' + (ok ? 'bg-emerald-600' : 'bg-red-600');
+    el.textContent = teks;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4500);
+}
+
+async function grMuat() {
+    const { data, error } = await db.from('guru_rombel').select('*').in('rombel_id', currentRombelList.map(r => r.id));
+    if (error) return { error };
+    grData = data || [];
+    if (grData.length && !(grKol in grData[0])) { const alt = Object.keys(grData[0]).find(k => /mapel|mata_pel|pelajaran/i.test(k)); if (alt) grKol = alt; }
+    return {};
+}
+
 async function loadGuruRombelList(guruOpts) {
     if (guruOpts) grGuru = guruOpts;
     const box = document.getElementById('gr-grid'); if (!box) return;
-    if (currentRombelList.length === 0) { document.getElementById('gr-tabs').innerHTML = ''; box.innerHTML = '<p class="text-sm text-slate-400 col-span-full">Belum ada rombel pada TA ini.</p>'; return; }
-    const { data, error } = await db.from('guru_rombel').select('*').in('rombel_id', currentRombelList.map(r => r.id));
-    if (error) { box.innerHTML = `<p class="text-sm text-amber-700 col-span-full">Gagal memuat penugasan: ${escHtml(error.message)}</p>`; return; }
-    grData = data || []; grRender();
+    grRenderTA();
+    if (currentRombelList.length === 0) { grDraft = {}; document.getElementById('gr-tabs').innerHTML = ''; document.getElementById('gr-bar').innerHTML = ''; document.getElementById('gr-lain').innerHTML = ''; box.innerHTML = '<p class="text-sm text-slate-400 col-span-full">Belum ada rombel pada Tahun Ajaran ini. Tambahkan rombel dulu di atas, lalu guru mapel bisa ditentukan di sini.</p>'; return; }
+    const { error } = await grMuat();
+    if (error) { box.innerHTML = `<p class="text-sm text-amber-700 col-span-full">Gagal memuat penugasan dari tabel guru_rombel: ${escHtml(error.message)}</p>`; return; }
+    // draft milik rombel dari tahun ajaran lain dibuang
+    Object.keys(grDraft).forEach(k => { if (!grRombel(grKey(k).rid)) delete grDraft[k]; });
+    grRender();
 }
+
+function grRenderTA() {
+    const el = document.getElementById('gr-ta'); if (!el) return;
+    const id = document.getElementById('select-tahun-ajaran').value, ta = allTahunAjaran.find(t => grS(t.id) === grS(id));
+    if (!ta) { el.innerHTML = ''; return; }
+    el.innerHTML = `<span class="font-bold text-slate-700">Tahun Ajaran: ${escHtml(grTaLabel(ta))}</span> ` + (ta.is_aktif
+        ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">AKTIF</span>'
+        : '<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">BUKAN TA aktif</span> <span class="text-amber-700">Guru hanya melihat kelasnya dari TA yang aktif.</span>');
+}
+
 function grRender() {
-    const set = new Set(['PAI', 'PJOK', ...grExtra]); grData.forEach(r => grNorm(r.mata_pelajaran).forEach(m => set.add(grCanon(m))));
+    const set = new Set(['PAI', 'PJOK', ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grCanon(m))));
     const list = [...set]; if (!list.includes(grMapel)) grMapel = list[0];
     const isi = m => currentRombelList.filter(r => grNilai(r.id, m)).length, n = Object.keys(grDraft).length;
     document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(m)} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
         + `<button type="button" onclick="grTambahMapel()" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">+ Mapel lain</button>`;
     const urut = currentRombelList.slice().sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
-    document.getElementById('gr-grid').innerHTML = urut.map(r => {
-        const nilai = grNilai(r.id, grMapel), ubah = (grMapel + '|' + r.id) in grDraft;
+    const warn = grGuru.length === 0 ? '<p class="text-sm text-red-600 font-semibold col-span-full">Daftar guru kosong: tabel master_pegawai tidak terbaca atau belum ada isinya (cek data pegawai dan izin akses/RLS).</p>' : '';
+    document.getElementById('gr-grid').innerHTML = warn + urut.map(r => {
+        const rid = grS(r.id), nilai = grNilai(rid, grMapel), ubah = (grMapel + '|' + rid) in grDraft;
+        const yatim = nilai && !grGuru.some(g => grS(g.id) === nilai) ? `<option value="${escHtml(nilai)}" selected>Pegawai #${escHtml(nilai)} (tidak ada di daftar pegawai)</option>` : '';
         return `<label class="block rounded-xl border ${ubah ? 'border-amber-300 bg-amber-50/60' : nilai ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3"><span class="flex items-center justify-between text-sm font-extrabold text-blue-900 mb-1">${escHtml(r.nama_rombel)}<span class="text-[10px] font-bold ${ubah ? 'text-amber-700' : 'text-emerald-700'}">${ubah ? 'belum disimpan' : nilai ? 'tersimpan' : ''}</span></span>
-            <select onchange="grPilih(${r.id}, this.value)" aria-label="Guru ${escHtml(grMapel)} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${grGuru.map(g => `<option value="${g.id}" ${String(g.id) === String(nilai) ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
+            <select data-rid="${escHtml(rid)}" onchange="grPilih(this.dataset.rid, this.value)" aria-label="Guru ${escHtml(grMapel)} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${yatim}${grGuru.map(g => `<option value="${escHtml(grS(g.id))}" ${grS(g.id) === nilai ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
     }).join('');
-    const cls = 'px-5 py-2.5 rounded-xl text-sm font-bold transition';
-    document.getElementById('gr-bar').innerHTML = `<button type="button" onclick="grSimpan()" ${n ? '' : 'disabled'} class="${cls} bg-blue-700 hover:bg-blue-800 text-white disabled:opacity-40 disabled:cursor-not-allowed">Simpan perubahan${n ? ' (' + n + ')' : ''}</button><button type="button" onclick="grBatal()" ${n ? '' : 'disabled'} class="${cls} bg-white border border-slate-300 text-slate-600 disabled:opacity-40">Batalkan</button><span id="gr-status" class="text-xs font-semibold ${n ? 'text-amber-700' : 'text-slate-500'}">${n ? n + ' perubahan belum disimpan' : (grInfo || 'Belum ada perubahan.')}</span>`;
-    const tanpa = grData.filter(x => grNorm(x.mata_pelajaran).length === 0), gm = Object.fromEntries(grGuru.map(g => [String(g.id), g.label])), rm = Object.fromEntries(currentRombelList.map(r => [r.id, r.nama_rombel]));
-    document.getElementById('gr-lain').innerHTML = tanpa.length ? `<div class="font-bold text-slate-600 mb-1">Penugasan tanpa mapel (${tanpa.length}):</div>` + tanpa.map(x => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1 mr-1 mb-1">${escHtml(rm[x.rombel_id] || x.rombel_id)} - ${escHtml(gm[String(x.pegawai_id)] || x.pegawai_id)} <button onclick="hapusGuruRombel(${x.id})" class="text-red-600 font-bold" aria-label="Hapus">&times;</button></span>`).join('') : '';
+    const cls = 'px-5 py-2.5 rounded-xl text-sm font-bold transition', off = n && !grBusy ? '' : 'disabled';
+    const info = grInfo ? `<div class="w-full rounded-xl px-4 py-2.5 text-sm font-bold ${grInfo.ok ? 'bg-emerald-50 border border-emerald-300 text-emerald-800' : 'bg-red-50 border border-red-300 text-red-700'}">${grInfo.ok ? '&#10003; ' : '&#9888; '}${escHtml(grInfo.teks)}</div>` : '';
+    document.getElementById('gr-bar').innerHTML = `<button type="button" id="gr-simpan" onclick="grSimpan()" ${off} class="${cls} bg-blue-700 hover:bg-blue-800 text-white disabled:opacity-40 disabled:cursor-not-allowed">${grBusy ? 'Menyimpan...' : 'Simpan ke Database' + (n ? ' (' + n + ')' : '')}</button><button type="button" onclick="grBatal()" ${off} class="${cls} bg-white border border-slate-300 text-slate-600 disabled:opacity-40">Batalkan</button><span class="text-xs font-semibold ${n ? 'text-amber-700' : 'text-slate-500'}">${n ? n + ' perubahan belum disimpan' : (grInfo ? '' : 'Belum ada perubahan.')}</span>${info}`;
+    const tanpa = grData.filter(x => grNorm(x[grKol]).length === 0), gm = Object.fromEntries(grGuru.map(g => [grS(g.id), g.label])), rm = Object.fromEntries(currentRombelList.map(r => [grS(r.id), r.nama_rombel]));
+    document.getElementById('gr-lain').innerHTML = tanpa.length ? `<div class="font-bold text-slate-600 mb-1">Penugasan tanpa mapel (${tanpa.length}):</div>` + tanpa.map(x => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1 mr-1 mb-1">${escHtml(rm[grS(x.rombel_id)] || grS(x.rombel_id))} - ${escHtml(gm[grS(x.pegawai_id)] || grS(x.pegawai_id))} <button type="button" data-id="${escHtml(grS(x.id))}" onclick="hapusGuruRombel(this.dataset.id)" class="text-red-600 font-bold" aria-label="Hapus">&times;</button></span>`).join('') : '';
 }
 window.grPilihMapel = m => { grMapel = m; grRender(); };
-window.grTambahMapel = function() { const m = (prompt('Nama mapel (mis. Bahasa Inggris, Koding):') || '').trim(); if (!m || m.includes(',')) return; const c = grCanon(m); if (!grExtra.includes(c)) grExtra.push(c); grMapel = c; grRender(); };
-window.grPilih = function(rombelId, val) { const k = grMapel + '|' + rombelId; if (String(val) === grSaved(rombelId, grMapel)) delete grDraft[k]; else grDraft[k] = String(val); grInfo = ''; grRender(); };
-window.grBatal = function() { grDraft = {}; grInfo = ''; grRender(); };
-async function grTerapkan(mapel, rombelId, pegawaiId) {
-    const cek = ({ data, error }) => { if (error || !data || !data.length) throw new Error(error ? error.message : 'tidak tersimpan (cek izin akses)'); };
-    const baru = pegawaiId ? String(pegawaiId) : '';
-    for (const row of grData.filter(x => x.rombel_id === rombelId && grHas(x, mapel) && String(x.pegawai_id) !== baru)) {
-        const sisa = grNorm(row.mata_pelajaran).filter(m => grCanon(m) !== mapel);
-        cek(await (sisa.length ? db.from('guru_rombel').update({ mata_pelajaran: sisa.join(', ') }).eq('id', row.id).select('id') : db.from('guru_rombel').delete().eq('id', row.id).select('id')));
+window.grTambahMapel = function() { const m = (prompt('Nama mapel (mis. Bahasa Inggris, Koding):') || '').trim(); if (!m || m.includes(',') || m.includes('|')) return; const c = grCanon(m); if (!grExtra.includes(c)) grExtra.push(c); grMapel = c; grRender(); };
+window.grPilih = function(rombelId, val) { const rid = grS(rombelId), k = grMapel + '|' + rid; if (String(val) === grSaved(rid, grMapel)) delete grDraft[k]; else grDraft[k] = String(val); grInfo = null; grRender(); };
+window.grBatal = function() { grDraft = {}; grInfo = null; grRender(); };
+
+async function grTerapkan(mapel, rid, pegawaiId) {
+    const cek = ({ data, error }) => { if (error) throw new Error(error.message); if (!data || !data.length) throw new Error('ditolak database (cek izin akses/RLS tabel guru_rombel)'); };
+    const baru = pegawaiId ? grS(pegawaiId) : '', rb = grRombel(rid);
+    for (const row of grData.filter(x => grS(x.rombel_id) === grS(rid) && grHas(x, mapel) && grS(x.pegawai_id) !== baru)) {
+        const sisa = grNorm(row[grKol]).filter(m => grCanon(m) !== mapel);
+        cek(await (sisa.length ? db.from('guru_rombel').update({ [grKol]: sisa.join(', ') }).eq('id', row.id).select('id') : db.from('guru_rombel').delete().eq('id', row.id).select('id')));
     }
     if (baru) {
-        const ada = grData.find(x => x.rombel_id === rombelId && String(x.pegawai_id) === baru);
+        const ada = grData.find(x => grS(x.rombel_id) === grS(rid) && grS(x.pegawai_id) === baru);
         if (ada && grHas(ada, mapel)) return;
-        cek(await (ada ? db.from('guru_rombel').update({ mata_pelajaran: [...new Set([...grNorm(ada.mata_pelajaran).map(grCanon), mapel])].join(', ') }).eq('id', ada.id).select('id')
-            : db.from('guru_rombel').insert([{ rombel_id: rombelId, pegawai_id: parseInt(baru, 10), mata_pelajaran: mapel }]).select('id')));
+        if (ada) cek(await db.from('guru_rombel').update({ [grKol]: [...new Set([...grNorm(ada[grKol]).map(grCanon), mapel])].join(', ') }).eq('id', ada.id).select('id'));
+        else {
+            const obj = { rombel_id: rb ? rb.id : rid, pegawai_id: grRawPegawai(baru), [grKol]: mapel };
+            if (grData[0] && 'tahun_ajaran_id' in grData[0] && rb) obj.tahun_ajaran_id = rb.tahun_ajaran_id;
+            cek(await db.from('guru_rombel').insert([obj]).select('id'));
+        }
     }
 }
+
 window.grSimpan = async function() {
+    if (grBusy) return;
     const keys = Object.keys(grDraft); if (!keys.length) return;
-    const bar = document.getElementById('gr-status'); if (bar) { bar.textContent = 'Menyimpan...'; bar.className = 'text-xs font-semibold text-slate-500'; }
-    const gagal = [];
-    for (const k of keys) { const [m, rid] = k.split('|'); try { await grTerapkan(m, parseInt(rid, 10), grDraft[k]); } catch (e) { gagal.push(`${m} ${(currentRombelList.find(r => r.id === parseInt(rid, 10)) || {}).nama_rombel || rid}: ${e.message}`); } }
-    const { data, error } = await db.from('guru_rombel').select('*').in('rombel_id', currentRombelList.map(r => r.id));
-    if (!error) grData = data || [];
-    const cocok = keys.filter(k => { const [m, rid] = k.split('|'); return grSaved(parseInt(rid, 10), m) === String(grDraft[k]); }), sisa = keys.filter(k => !cocok.includes(k)), sisaDraft = {};
-    sisa.forEach(k => { sisaDraft[k] = grDraft[k]; }); grDraft = sisaDraft;
-    grInfo = sisa.length ? '' : `Tersimpan dan terverifikasi di database: ${cocok.length} perubahan (${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}).`;
-    grRender();
-    if (sisa.length) { const b = document.getElementById('gr-status'); b.className = 'text-xs font-bold text-red-600'; b.textContent = `${cocok.length} tersimpan, ${sisa.length} GAGAL: ${gagal.slice(0, 2).join(' | ') || 'data di database tidak berubah'}`; alert('Sebagian perubahan gagal disimpan:\n' + (gagal.join('\n') || 'Data di database tidak berubah. Cek izin akses (RLS).')); }
+    grBusy = true; grInfo = null; grRender();
+    const gagal = [], ok = [];
+    for (const k of keys) {
+        const { m, rid } = grKey(k), nama = (grRombel(rid) || {}).nama_rombel || rid;
+        try {
+            await grTerapkan(m, rid, grDraft[k]);
+            const r = await grMuat(); if (r.error) throw new Error(r.error.message);
+            // verifikasi: baca ulang dari database, harus sama dengan yang dipilih
+            if (grSaved(rid, m) !== grS(grDraft[k])) throw new Error('data di database tidak berubah');
+            ok.push(k); delete grDraft[k];
+        } catch (e) { gagal.push(`${m} ${nama}: ${e.message}`); }
+    }
+    grBusy = false;
+    const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    if (gagal.length) {
+        grInfo = { ok: false, teks: `${ok.length} tersimpan, ${gagal.length} GAGAL. ${gagal.slice(0, 3).join(' | ')}` };
+        grRender(); grToast('Sebagian gagal disimpan', false);
+        alert('Sebagian perubahan gagal disimpan:\n' + gagal.join('\n'));
+    } else {
+        grInfo = { ok: true, teks: `Berhasil disimpan ke database dan sudah diverifikasi: ${ok.length} perubahan (${jam}).` };
+        grRender(); grToast('Guru mapel berhasil disimpan', true);
+    }
 };
 
 window.hapusGuruRombel = async function(id) {
-    const { error } = await db.from('guru_rombel').delete().eq('id', id);
+    if (!confirm('Hapus penugasan guru ini?')) return;
+    const { data, error } = await db.from('guru_rombel').delete().eq('id', /^\d+$/.test(grS(id)) ? parseInt(id, 10) : id).select('id');
     if (error) alert('Gagal menghapus penugasan: ' + error.message);
+    else if (!data || !data.length) alert('Penugasan tidak terhapus (cek izin akses/RLS).');
     else await loadRombelByTA();
 };
 

@@ -239,6 +239,7 @@ const grKey = k => { const i = k.lastIndexOf('|'); return { m: k.slice(0, i), ri
 // kembalikan ID ke tipe aslinya (angka/UUID) saat menulis ke database
 const grRawPegawai = v => { const p = allPegawai.find(x => grS(x.id) === grS(v)); if (p) return p.id; return /^\d+$/.test(grS(v)) ? parseInt(v, 10) : v; };
 const grRombel = rid => currentRombelList.find(r => grS(r.id) === grS(rid));
+const grLabel = m => m === 'PAI' ? 'PAI (Pendidikan Agama)' : m;
 const grTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
 
 function grToast(teks, ok) {
@@ -283,7 +284,7 @@ function grRender() {
     const set = new Set(['PAI', 'PJOK', ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grCanon(m))));
     const list = [...set]; if (!list.includes(grMapel)) grMapel = list[0];
     const isi = m => currentRombelList.filter(r => grNilai(r.id, m)).length, n = Object.keys(grDraft).length;
-    document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(m)} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
+    document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(grLabel(m))} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
         + `<button type="button" onclick="grTambahMapel()" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">+ Mapel lain</button>`;
     const urut = currentRombelList.slice().sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
     const warn = grGuru.length === 0 ? '<p class="text-sm text-red-600 font-semibold col-span-full">Daftar guru kosong: tabel master_pegawai tidak terbaca atau belum ada isinya (cek data pegawai dan izin akses/RLS).</p>' : '';

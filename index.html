@@ -298,7 +298,7 @@
                 <!-- Panel Penugasan Guru Mapel per Mapel -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
                     <div><h3 class="font-extrabold text-slate-900 text-base">Guru Mapel per Rombel</h3>
-                        <p class="text-xs text-slate-500">Pilih mapel, pilih gurunya untuk setiap rombel, lalu klik <b>Simpan ke Database</b>. Penugasan terikat ke rombel dan tahun ajaran yang dipilih di atas.</p>
+                        <p class="text-xs text-slate-500">Pilih mapel, pilih gurunya untuk setiap rombel, lalu klik <b>Simpan ke Database</b>. <b>PAI</b> = Pendidikan Agama untuk semua agama. Penugasan terikat ke rombel dan tahun ajaran yang dipilih di atas.</p>
                         <p id="gr-ta" class="text-xs mt-1"></p></div>
                     <div id="gr-tabs" class="flex flex-wrap items-center gap-2"></div>
                     <div id="gr-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"><p class="text-sm text-slate-400 col-span-full">Memuat penugasan guru mapel...</p></div>
@@ -404,13 +404,22 @@
             <div id="section-dashboard" class="hidden"><div id="ds-body"></div></div>
 
             <div id="section-nilai" class="hidden space-y-5">
-                <div><h2 class="text-xl font-extrabold text-slate-900">Input Nilai</h2><p class="text-xs text-slate-500">Isi nilai satu kelas sekaligus. KKM diisi sekali per mata pelajaran.</p></div>
+                <div><h2 class="text-xl font-extrabold text-slate-900">Input Nilai</h2><p class="text-xs text-slate-500">Pilih kelas, semester, mata pelajaran, dan jenis nilai (UH, UTS, atau UAS), lalu isi nilai tiap siswa satu per satu. Nilai akhir dihitung otomatis memakai bobot yang diatur admin.</p></div>
+                <details id="nl-bobot-box" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+                    <summary class="cursor-pointer font-extrabold text-slate-900 text-sm">Pengaturan bobot nilai (admin)</summary>
+                    <div id="nl-bobot" class="mt-3"></div>
+                </details>
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
-                    <select id="nl-rombel" onchange="nlLoad()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold"></select>
-                    <select id="nl-sem" onchange="nlRender()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold"></select>
-                    <button id="nl-save" onclick="nlSave()" class="sm:ml-auto bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">Simpan nilai</button>
+                    <select id="nl-rombel" onchange="nlLoad()" aria-label="Kelas" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold"></select>
+                    <select id="nl-sem" onchange="nlGantiSem()" aria-label="Semester" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold"></select>
+                    <select id="nl-mapel" onchange="nlGantiMapel()" aria-label="Mata pelajaran" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold max-w-xs"></select>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600">Jumlah UH
+                        <select id="nl-uhn" onchange="nlGantiUh()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-bold"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+                    <select id="nl-jenis" onchange="nlGantiJenis()" aria-label="Jenis nilai yang diisi" class="px-3.5 py-2 rounded-xl border border-blue-400 text-sm bg-blue-50 text-blue-800 font-bold"></select>
                 </div>
+                <div id="nl-info" class="text-xs text-slate-600"></div>
                 <div id="nl-grid" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto"></div>
+                <div id="nl-bar" class="flex flex-wrap items-center gap-3"></div>
             </div>
 
             <div id="section-absensi" class="hidden space-y-5">
@@ -1340,10 +1349,11 @@
     <script src="js/cetak-buku-induk.js?v=2.0.0-r6"></script>
     <script src="js/user-admin.js?v=2.0.0-r6"></script>
     <script src="js/pegawai.js?v=2.0.0-r6"></script>
-    <script src="js/rombel.js?v=2.0.0-r6.2"></script>
+    <script src="js/rombel.js?v=2.0.0-r6.3"></script>
     <script src="js/absensi.js?v=2.0.0-r6"></script>
     <script src="js/navigasi.js?v=2.0.0-r6"></script>
-    <script src="js/nilai-cetak.js?v=2.0.0-r6"></script>
+    <script src="js/nilai-cetak.js?v=2.0.0-r6.3"></script>
+    <script src="js/nilai.js?v=2.0.0-r6.3"></script>
     <script src="js/kunjungan.js?v=2.0.0-r6"></script>
     <script src="js/csv.js?v=2.0.0-r6"></script>
     <script src="js/aktivasi.js?v=2.0.0-r6"></script>

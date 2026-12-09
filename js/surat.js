@@ -112,7 +112,7 @@ window.srPilihSiswa = function() {
     const v = document.getElementById('sf-siswa').value, x = allSiswa.find(s => (s.nama_lengkap_siswa + ' (' + s.rombel_saat_ini + ')') === v); if (!x) return;
     document.getElementById('sf-kelas').value = x.rombel_saat_ini || ''; document.getElementById('sf-nisn').value = x.nomor_induk_siswa_nasional || '';
     const a = getExtra(x).bagian_a || {}; document.getElementById('sf-tempat').value = [x.alamat_siswa, a.kelurahan, a.kecamatan].filter(Boolean).join(', ') || 'SDN Pluit 03';
-    sr.siswaPilih = { nama: x.nama_lengkap_siswa, kelas: x.rombel_saat_ini, nisn: x.nomor_induk_siswa_nasional };
+    sr.siswaPilih = { id: x.id, nama: x.nama_lengkap_siswa, kelas: x.rombel_saat_ini, nisn: x.nomor_induk_siswa_nasional };
 };
 window.srSimpan = async function() {
     const v = id => document.getElementById(id).value.trim(), kun = v('sf-kegiatan') === 'Kunjungan kesiswaan', pids = [...document.querySelectorAll('.sf-p:checked')].map(e => e.value);
@@ -121,7 +121,7 @@ window.srSimpan = async function() {
     if (kun && !(sr.siswaPilih && sr.siswaPilih.nama)) return alert('Pilih siswa dari daftar.'); if (!kun && !v('sf-untuk-t')) return alert('Isi tugas yang dilaksanakan.');
     const edit = !!sr.ubahId, asal = edit ? sr.rows.find(x => x.id === sr.ubahId) : null, labelBtn = edit ? 'Simpan perubahan' : 'Terbitkan surat';
     const btn = document.getElementById('sf-simpan'); btn.disabled = true; btn.textContent = edit ? 'Menyimpan...' : 'Menerbitkan...';
-    const siswa = kun ? { nama: sr.siswaPilih.nama, kelas: v('sf-kelas'), nisn: v('sf-nisn') } : null;
+    const siswa = kun ? { id: sr.siswaPilih.id ?? null, nama: sr.siswaPilih.nama, kelas: v('sf-kelas'), nisn: v('sf-nisn') } : null;
     const isi = { jenis: 'ST', tanggal_surat: v('sf-tgl'), tentang: v('sf-tentang'), kegiatan: v('sf-kegiatan'), petugas, tempat: v('sf-tempat'), hari_tanggal: v('sf-hari') ? srHari(v('sf-hari')) : (asal ? asal.hari_tanggal : ''), pukul: v('sf-pukul'), untuk: kun ? null : v('sf-untuk-t'), siswa, kota: 'Jakarta' };
     const { data, error } = edit ? await db.rpc('ubah_surat_tugas', { p_id: sr.ubahId, p: isi }) : await db.rpc('buat_surat_tugas', { p: isi });
     if (error || !data) { btn.disabled = false; btn.textContent = labelBtn; return alert((edit ? 'Gagal menyimpan perubahan: ' : 'Gagal menerbitkan: ') + (error ? error.message : 'tidak ada respons')); }

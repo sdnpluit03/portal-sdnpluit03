@@ -129,8 +129,31 @@ window.srSimpan = async function() {
 };
 
 // ---------- cetak ----------
-window.srCetak = async function(id) {
+// ---------- sesuaikan sebelum cetak: tambah teks manual tanpa mengubah data surat ----------
+const SR_PENUTUP = 'Demikian surat tugas ini dikeluarkan untuk dilaksanakan dengan penuh tanggung jawab.';
+const srExKey = id => 'sr-cetak-' + id;
+const srParagraf = t => String(t || '').split(/\n+/).filter(x => x.trim()).map(x => `<p style="margin:6pt 0 0;text-indent:24px;text-align:justify">${escHtml(x.trim())}</p>`).join('');
+window.srCetak = function(id) {
     const r = sr.rows.find(x => x.id === id); if (!r) return;
+    let ex = {}; try { ex = JSON.parse(localStorage.getItem(srExKey(id)) || '{}'); } catch (e) { ex = {}; }
+    const old = document.getElementById('sr-cetak-dlg'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'sr-cetak-dlg'; d.className = 'fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4';
+    const f = (l, h, x) => `<label class="block"><span class="block text-xs font-bold text-slate-600 mb-1">${l}</span>${x}${h ? `<span class="block text-[11px] text-slate-400 mt-0.5">${h}</span>` : ''}</label>`;
+    d.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-3" role="dialog" aria-label="Sesuaikan sebelum cetak"><h3 class="text-lg font-extrabold text-slate-900">Sesuaikan sebelum cetak</h3><p class="text-xs text-slate-500">Surat No. ${escHtml(r.nomor)}. Tambahkan teks manual bila perlu. Data surat di database tidak berubah. Kosongkan kolom yang tidak dipakai.</p>
+        ${f('Teks tambahan (muncul sebelum kalimat penutup)', 'Satu baris kosong = paragraf baru.', `<textarea id="sx-atas" rows="4" class="${srIn}" placeholder="Contoh: Petugas membawa surat pernyataan untuk ditandatangani orang tua dan RT/RW.">${escHtml(ex.atas || '')}</textarea>`)}
+        ${f('Kalimat penutup', 'Boleh diubah atau dikosongkan.', `<textarea id="sx-penutup" rows="2" class="${srIn}">${escHtml(ex.penutup !== undefined ? ex.penutup : SR_PENUTUP)}</textarea>`)}
+        ${f('Catatan / tembusan (di bawah tanda tangan)', 'Contoh: Tembusan: 1. Pengawas Sekolah 2. Arsip', `<textarea id="sx-bawah" rows="3" class="${srIn}">${escHtml(ex.bawah || '')}</textarea>`)}
+        <label class="flex items-center gap-2 text-sm"><input id="sx-ingat" type="checkbox" checked> Ingat pengaturan ini di perangkat ini untuk surat ini</label>
+        <div class="flex flex-wrap justify-end gap-2 pt-1"><button onclick="document.getElementById('sr-cetak-dlg').remove()" class="${srOut}">Batal</button><button onclick="srCetakAksi('${r.id}')" class="${srBtn}">Cetak</button></div></div>`;
+    document.body.appendChild(d);
+};
+window.srCetakAksi = function(id) {
+    const v = x => document.getElementById(x).value, ex = { atas: v('sx-atas').trim(), penutup: v('sx-penutup').trim(), bawah: v('sx-bawah').trim() };
+    try { if (document.getElementById('sx-ingat').checked) localStorage.setItem(srExKey(id), JSON.stringify(ex)); else localStorage.removeItem(srExKey(id)); } catch (e) { /* penyimpanan browser tidak tersedia */ }
+    document.getElementById('sr-cetak-dlg').remove(); srRender(id, ex);
+};
+window.srRender = async function(id, ex) {
+    ex = ex || {}; const r = sr.rows.find(x => x.id === id); if (!r) return;
     const k = (await getTtd('')).kepsek || {}, dots = (x, n) => x ? escHtml(x) : '.'.repeat(n || 30);
     const kv = rows => '<table style="border-collapse:collapse;margin-left:24px">' + rows.map(x => `<tr><td style="width:150px;vertical-align:top;padding:1px 0">${x[0]}</td><td style="width:14px;vertical-align:top">:</td><td style="padding:1px 0">${x[1]}</td></tr>`).join('') + '</table>';
     const pet = (r.petugas || []).map((p, i) => ((r.petugas || []).length > 1 ? `<p style="margin:8pt 0 2pt 24px"><b>Petugas ${i + 1}</b></p>` : '') + kv([['Nama', dots(p.nama)], [srIdLabel(p.nip), dots(p.nip)]].concat(p.pangkat && p.pangkat !== '-' ? [['Pangkat/Golongan', escHtml(p.pangkat)]] : []).concat([['Jabatan', dots(p.jabatan)]]))).join('');
@@ -141,8 +164,8 @@ window.srCetak = async function(id) {
         <p style="margin-top:14pt">Yang bertanda tangan di bawah ini :</p>${kv([['Nama', escHtml(k.nama) || '..............................'], ['NIP/NRK', escHtml((k.nip || '') + (k.nrk ? '/' + k.nrk : '')) || '-'], ['Pangkat/Golongan', escHtml(k.pangkat) || '-'], ['Jabatan', escHtml(k.jabatan) || 'Kepala Sekolah']])}
         <p style="margin-top:12pt">Menugaskan kepada :</p>${pet}
         <div style="margin-top:8pt">${kv([['Tempat Tugas', dots(r.tempat)], ['Hari/Tanggal', dots(r.hari_tanggal)], ['Pukul', dots(r.pukul)]])}</div>${tugas}
-        <p style="margin-top:14pt;text-indent:24px">Demikian surat tugas ini dikeluarkan untuk dilaksanakan dengan penuh tanggung jawab.</p>
-        <div style="margin-left:55%;margin-top:18pt;page-break-inside:avoid"><div>Dikeluarkan di ${escHtml(r.kota || 'Jakarta')}</div><div>pada Tanggal ${escHtml(srTgl(r.tanggal_surat))}</div><div style="margin-top:6pt">Kepala SDN PLUIT 03,</div><div style="height:90px"></div><div style="font-weight:bold;text-decoration:underline">${escHtml((k.nama || '..............................').toUpperCase())}</div><div>NIP. ${escHtml(k.nip) || '-'}</div></div></div>`;
+        ${srParagraf(ex.atas)}${ex.penutup === undefined ? `<p style="margin-top:14pt;text-indent:24px">${SR_PENUTUP}</p>` : (ex.penutup ? `<p style="margin-top:14pt;text-indent:24px">${escHtml(ex.penutup)}</p>` : '')}
+        <div style="margin-left:55%;margin-top:18pt;page-break-inside:avoid"><div>Dikeluarkan di ${escHtml(r.kota || 'Jakarta')}</div><div>pada Tanggal ${escHtml(srTgl(r.tanggal_surat))}</div><div style="margin-top:6pt">Kepala SDN PLUIT 03,</div><div style="height:90px"></div><div style="font-weight:bold;text-decoration:underline">${escHtml((k.nama || '..............................').toUpperCase())}</div><div>NIP. ${escHtml(k.nip) || '-'}</div></div>${ex.bawah ? `<div style="margin-top:14pt;font-size:11pt;page-break-inside:avoid">${escHtml(ex.bawah).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
     printWhenReady();
 };
 

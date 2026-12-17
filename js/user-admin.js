@@ -138,6 +138,9 @@ function renderAkunMassal() {
     const b = 'bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl transition';
     box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-5 space-y-3"><div><h3 class="font-extrabold text-slate-900">Akun massal</h3><p class="text-xs text-slate-500">Username dan password awal sama dengan NISN (siswa) atau NIP/NIKKI (pegawai). Pengguna wajib mengganti password dan membuktikan data pribadinya saat login pertama.</p></div>
         <div class="flex flex-wrap gap-2"><button class="${b}" onclick="akunMassal('siswa')">Buat akun siswa</button><button class="${b}" onclick="akunMassal('pegawai')">Buat akun pegawai</button><button class="${b}" onclick="akunMassal('migrasi')">Pindahkan akun pegawai lama ke NIP</button></div>
+        <div class="pt-3 border-t border-slate-100 space-y-2"><div><h4 class="text-sm font-extrabold text-rose-700">Hapus akun massal</h4><p class="text-xs text-slate-500">Membatalkan pembuatan akun. Hanya akun login yang dihapus, data siswa dan pegawai tetap ada. Akun admin dan akun Anda sendiri tidak pernah ikut terhapus. Akun bisa dibuat lagi lewat tombol di atas.</p></div>
+        <label class="flex items-center gap-2 text-xs text-slate-600"><input id="akun-hapus-aktif" type="checkbox"> Termasuk akun yang sudah diaktivasi pemiliknya (bawaan: hanya yang belum aktif)</label>
+        <div class="flex flex-wrap gap-2"><button class="bg-white border border-rose-300 hover:bg-rose-50 text-rose-700 text-xs font-bold px-4 py-2.5 rounded-xl transition" onclick="akunHapusMassal('siswa')">Hapus akun siswa</button><button class="bg-white border border-rose-300 hover:bg-rose-50 text-rose-700 text-xs font-bold px-4 py-2.5 rounded-xl transition" onclick="akunHapusMassal('pegawai')">Hapus akun pegawai (guru &amp; tendik)</button></div></div>
         <div id="akun-massal-hasil" class="text-xs text-slate-600"></div></div>`;
 }
 window.akunMassal = async function(jenis) {
@@ -153,5 +156,26 @@ window.akunMassal = async function(jenis) {
         offset = data.next_offset; if (data.selesai || putaran > 80) break;
     }
     out.innerHTML = `<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3"><b>Selesai.</b> Dibuat ${tot.dibuat}, dipindah ${tot.dipindah}, dilewati ${tot.dilewati}, gagal ${tot.gagal}.${masalah.length ? `<div class="mt-2 text-rose-700 space-y-0.5 max-h-40 overflow-y-auto">${masalah.map(m => `<div>${escHtml(m)}</div>`).join('')}</div>` : ''}</div>`;
+    loadUsers();
+};
+
+window.akunHapusMassal = async function(jenis) {
+    if (currentRole !== 'admin') return;
+    const out = document.getElementById('akun-massal-hasil'), aktif = !!document.getElementById('akun-hapus-aktif').checked, label = jenis === 'siswa' ? 'siswa' : 'pegawai (guru dan tendik)';
+    const hint = m => /admin_hitung_hapus_akun|admin_hapus_akun_massal|schema cache/i.test(m || '') ? '\n\nJalankan dulu sql/r12_hapus_akun_massal.sql di Supabase (SQL Editor).' : '';
+    const c = await db.rpc('admin_hitung_hapus_akun', { p_jenis: jenis, p_termasuk_aktif: aktif });
+    if (c.error) return alert('Gagal menghitung: ' + c.error.message + hint(c.error.message));
+    if (!c.data) return alert('Tidak ada akun ' + label + ' yang memenuhi syarat untuk dihapus.' + (aktif ? '' : '\n(Akun yang sudah diaktivasi tidak ikut dihitung. Centang opsinya bila ingin ikut dihapus.)'));
+    const ok = prompt(`Akan MENGHAPUS ${c.data} akun ${label}${aktif ? ' (termasuk yang sudah aktif)' : ' yang belum diaktivasi'}.\nPengguna tidak akan bisa login lagi. Data siswa/pegawai tidak dihapus. Tindakan ini tidak bisa dibatalkan.\n\nKetik HAPUS untuk melanjutkan:`);
+    if (ok === null) return; if (ok.trim() !== 'HAPUS') return alert('Dibatalkan. Kata konfirmasi tidak sesuai.');
+    const tot = { dihapus: 0, gagal: 0 }, masalah = []; let cur = null, putaran = 0;
+    for (;;) {
+        out.textContent = `Menghapus... (kelompok ${++putaran}) terhapus ${tot.dihapus}, gagal ${tot.gagal}`;
+        const { data, error } = await db.rpc('admin_hapus_akun_massal', { p_jenis: jenis, p_termasuk_aktif: aktif, p_setelah: cur, p_batas: 40 });
+        if (error || !data) { out.innerHTML = `<span class="text-rose-700 font-bold">Berhenti: ${escHtml(error ? error.message : 'tidak ada respons')}</span> Terhapus sejauh ini ${tot.dihapus}.`; loadUsers(); return; }
+        tot.dihapus += data.dihapus || 0; tot.gagal += data.gagal || 0; (data.masalah || []).forEach(m => { if (masalah.length < 40) masalah.push(m); });
+        cur = data.terakhir; if (data.selesai || putaran > 400) break;
+    }
+    out.innerHTML = `<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3"><b>Selesai.</b> ${tot.dihapus} akun terhapus, ${tot.gagal} gagal.${masalah.length ? `<div class="mt-2 text-rose-700 space-y-0.5 max-h-40 overflow-y-auto">${masalah.map(m => `<div>${escHtml(m)}</div>`).join('')}</div>` : ''}</div>`;
     loadUsers();
 };

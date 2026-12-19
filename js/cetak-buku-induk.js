@@ -258,11 +258,10 @@ window.printBukuInduk = async function(id) {
     const semTotals = {};
     const semAvgs = {};
     sems.forEach(sm => {
-        const mArr = (sem[sm] && sem[sm].mapel) || [];
         let sum = 0, cnt = 0;
         MAPEL_LIST.forEach((mObj, idx) => {
             if (!isMapelActiveInSemester(mObj, sm)) return;
-            const num = parseFloat(mArr[idx]?.nilai);
+            const num = parseFloat(bgMapel(sem[sm] || {}, mObj).nilai);
             if (!isNaN(num)) { sum += num; cnt++; }
         });
         semTotals[sm] = cnt > 0 ? sum : '';
@@ -328,7 +327,7 @@ window.printBukuInduk = async function(id) {
                         if (!isMapelActiveInSemester(mObj, sm)) {
                             return `<td style="background:#e5e7eb;"></td><td style="background:#e5e7eb;"></td>`;
                         }
-                        const mv = ((sem[sm] && sem[sm].mapel && sem[sm].mapel[idx]) || {});
+                        const mv = bgMapel(sem[sm] || {}, mObj);
                         return `<td style="text-align:center;">${escHtml(mv.kkm)}</td><td style="text-align:center;font-weight:bold;">${escHtml(mv.nilai)}</td>`;
                     }).join('')}
                     <td></td><td></td>

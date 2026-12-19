@@ -3,7 +3,7 @@
 // Data: tabel nilai_komponen dan bobot_nilai (lihat sql/r7_nilai.sql).
 // Hak input:
 //   admin            : semua rombel, semua mapel
-//   guru kelas       : rombel yang dia wali-i -> semua mapel KECUALI PAI/Agama dan PJOK
+//   guru kelas       : rombel yang dia wali-i -> semua mapel kelas itu KECUALI mapel bertanda "guru mapel" di Master Mapel (bawaan: PAI/Agama dan PJOK)
 //                      (dan kecuali mapel yang punya guru mapel khusus di rombel itu)
 //   guru mapel       : hanya mapel yang ditugaskan di Rombel > Guru Mapel per Rombel, untuk semua siswa rombel itu
 // ==========================================
@@ -12,15 +12,15 @@ const NL_JENIS = ['UH1', 'UH2', 'UH3', 'UH4', 'UH5', 'UH6', 'UTS', 'UAS'];
 const nl = { sis: [], sisById: {}, sm: 1, rombelNama: '', rec: null, i: 0, key: '', izin: null, rombels: [], byName: {}, ta: null, bobot: {}, b: NL_BAWAAN, cache: {}, draft: {}, jenis: 'UH1', uhN: 3, busy: false, info: null, galat: '' };
 
 const nlS = v => (v === null || v === undefined) ? '' : String(v);
-const nlKey = i => i === 0 ? 'PAI' : i === 5 ? 'PJOK' : MAPEL_LIST[i].name;     // 'PAI' = Pendidikan Agama (semua agama)
+const nlKey = i => MAPEL_LIST[i].kode;     // kunci tetap dari Master Mapel (PAI = Pendidikan Agama, semua agama)
 const nlNum = s => { const t = nlS(s).trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return isNaN(n) ? null : n; };
 const nlTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
 const nlErr = e => /nilai_komponen|bobot_nilai|does not exist|schema cache/i.test((e && e.message) || '') ? 'Tabel nilai belum dibuat. Jalankan sql/r7_nilai.sql di Supabase (SQL Editor), lalu muat ulang halaman.' : ((e && e.message) || 'gagal');
 function nlCocok(token, i) {
     const a = nlS(token).trim().toLowerCase(); if (!a) return false;
-    if (i === 0) return a === 'pai' || a.includes('agama');
-    if (i === 5) return a === 'pjok' || a.includes('jasmani') || a.includes('penjas') || a.includes('olahraga');
-    const n = MAPEL_LIST[i].name.toLowerCase(); return n === a || (a.length >= 4 && n.startsWith(a));
+    const m = MAPEL_LIST[i];
+    if (mapelKodeDari(a) === m.kode) return true;     // kode, nama, atau penulisan lama (mis. "Pendidikan Agama Islam" -> PAI)
+    const n = m.name.toLowerCase(); return a.length >= 4 && n.startsWith(a);
 }
 function nlToast(teks, ok) {
     const el = document.createElement('div'); el.setAttribute('role', 'status');
@@ -54,7 +54,7 @@ async function nlMuatAkses() {
         const rid = nlS(r.id), s = new Set();
         const guruKelas = ids.includes(nlS(r.wali_kelas_id)) || mine.some(x => nlS(x.rombel_id) === rid && tokens(x).length === 0);
         if (guruKelas) MAPEL_LIST.forEach((_, i) => {
-            if (i === 0 || i === 5) return;   // PAI/Agama dan PJOK bukan wewenang guru kelas
+            if (MAPEL_LIST[i].guru_mapel) return;   // mapel yang ditandai "guru mapel" (PAI/Agama, PJOK, dst.) bukan wewenang guru kelas
             const adaGuruKhusus = rows.some(x => nlS(x.rombel_id) === rid && !mine.includes(x) && tokens(x).some(t => nlCocok(t, i)));
             if (!adaGuruKhusus) s.add(i);
         });
@@ -64,7 +64,7 @@ async function nlMuatAkses() {
 }
 function nlMapelUntuk(nama, sm) {
     const rec = nl.byName[nama];
-    return MAPEL_LIST.map((m, i) => i).filter(i => isMapelActiveInSemester(MAPEL_LIST[i], sm) && (nl.izin === null || (rec && nl.izin[nlS(rec.id)] && nl.izin[nlS(rec.id)].has(i))));
+    return MAPEL_LIST.map((m, i) => i).filter(i => MAPEL_LIST[i].aktif !== false && isMapelActiveInSemester(MAPEL_LIST[i], sm) && (nl.izin === null || (rec && nl.izin[nlS(rec.id)] && nl.izin[nlS(rec.id)].has(i))));
 }
 
 // ---------- bobot ----------
@@ -253,9 +253,8 @@ window.nlKeBukuInduk = async function() {
     if (e1) { nl.busy = false; nl.info = { ok: false, teks: 'Gagal memuat data siswa: ' + e1.message }; return nlBar(); }
     await Promise.all((fresh || []).map(async f => {
         const ex = px(f.data_tambahan); ex.bagian_g = ex.bagian_g || {}; ex.bagian_g.semester = ex.bagian_g.semester || {};
-        const so = ex.bagian_g.semester[nl.sm] = ex.bagian_g.semester[nl.sm] || {}; so.mapel = so.mapel || [];
-        const cur = so.mapel[nl.i] || {}; so.mapel[nl.i] = { ...cur, kkm: nl.b.kkm !== null ? String(nl.b.kkm) : (cur.kkm ?? ''), nilai: String(hasil[nlS(f.id)]) };
-        for (let i = 0; i < so.mapel.length; i++) if (!so.mapel[i]) so.mapel[i] = {};
+        const so = ex.bagian_g.semester[nl.sm] = ex.bagian_g.semester[nl.sm] || {}; const mk = bgMigrasi(so), kd = MAPEL_LIST[nl.i].kode;
+        const cur = mk[kd] || {}; mk[kd] = { ...cur, kkm: nl.b.kkm !== null ? String(nl.b.kkm) : (cur.kkm ?? ''), nilai: String(hasil[nlS(f.id)]) };
         const { data, error } = await db.from('master_siswa').update({ data_tambahan: ex }).eq('id', f.id).select('id');
         if (error || !data || !data.length) gagal++; else { const loc = allSiswa.find(x => nlS(x.id) === nlS(f.id)); if (loc) loc.data_tambahan = ex; }
     }));

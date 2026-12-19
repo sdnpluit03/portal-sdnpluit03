@@ -129,15 +129,16 @@ window.switchRiwayatKelas = function() {
 function saveCurrentSemesterGToDraft() {
     if (!draftExtra.bagian_g) draftExtra.bagian_g = {};
     if (!draftExtra.bagian_g.semester) draftExtra.bagian_g.semester = {};
-    const mapelArr = MAPEL_LIST.map((_, idx) => ({
-        kkm: document.getElementById(`gs-kkm-${idx}`).value.trim(),
-        nilai: document.getElementById(`gs-val-${idx}`).value.trim()
-    }));
+    const prevSm = draftExtra.bagian_g.semester[currentSemesterG] || {}, mapelK = {};
+    MAPEL_LIST.forEach((m, idx) => {
+        const kkm = document.getElementById(`gs-kkm-${idx}`).value.trim(), nilai = document.getElementById(`gs-val-${idx}`).value.trim();
+        if (kkm || nilai) mapelK[m.kode] = { ...bgMapel(prevSm, m), kkm, nilai };
+    });
     draftExtra.bagian_g.semester[currentSemesterG] = {
         ta: document.getElementById('gs-ta').value.trim(),
         titimangsa: document.getElementById('gs-titimangsa').value.trim(),
         naik: document.getElementById('gs-naik').value.trim(),
-        mapel: mapelArr,
+        mapel_k: mapelK,
         peringkat: document.getElementById('gs-peringkat').value.trim(),
         sakit: document.getElementById('gs-sakit').value.trim(),
         ijin: document.getElementById('gs-ijin').value.trim(),
@@ -175,23 +176,23 @@ function loadSemesterGFromDraft(sm) {
     const tbody = document.getElementById('gs-mapel-tbody');
     tbody.innerHTML = MAPEL_LIST.map((mObj, idx) => {
         const active = isMapelActiveInSemester(mObj, sm);
-        const mVal = (smObj.mapel && smObj.mapel[idx]) || {};
-        const badge = mObj.status === 'Pilihan'
-            ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">Pilihan (Kls 5–6)</span>`
-            : (mObj.minKelas > 1 ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">Mulai Kls ${mObj.minKelas}</span>` : '');
+        const mVal = bgMapel(smObj, mObj);
+        const kl = mapelKelasLabel(mObj), jn = mObj.status === 'Pilihan' ? ['purple', 'Pilihan'] : mObj.status === 'Mulok' ? ['emerald', 'Mulok'] : null;
+        const badge = (jn ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-${jn[0]}-50 text-${jn[0]}-700">${jn[1]}${kl ? ' (' + kl + ')' : ''}</span>` : (kl ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">${kl}</span>` : ''))
+            + (mObj.aktif === false ? '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">nonaktif</span>' : '');
         return `
             <tr class="${active ? '' : 'bg-slate-50/80 opacity-55'}">
                 <td class="px-3 py-1.5 text-slate-500 font-semibold">${idx + 1}</td>
                 <td class="px-3 py-1.5 font-medium text-slate-800">
-                    ${mObj.name}${badge}
+                    ${escHtml(mObj.name)}${badge}
                     ${!active ? `<span class="block text-[10px] text-slate-400 italic">Tidak diajarkan di Kelas ${getKelasFromSemester(sm)}</span>` : ''}
                 </td>
                 <td class="px-2 py-1 text-center">
-                    <input type="text" id="gs-kkm-${idx}" value="${active ? escHtml(mVal.kkm || '') : ''}" placeholder="${active ? '75' : '-'}" ${active ? '' : 'disabled'}
+                    <input type="text" id="gs-kkm-${idx}" value="${escHtml(mVal.kkm || '')}" placeholder="${active ? '75' : '-'}" ${active ? '' : 'disabled'}
                         class="w-16 text-center px-2 py-1 rounded border border-slate-300 disabled:bg-slate-100">
                 </td>
                 <td class="px-2 py-1 text-center">
-                    <input type="text" id="gs-val-${idx}" value="${active ? escHtml(mVal.nilai || '') : ''}" placeholder="${active ? '0-100' : '-'}" ${active ? '' : 'disabled'}
+                    <input type="text" id="gs-val-${idx}" value="${escHtml(mVal.nilai || '')}" placeholder="${active ? '0-100' : '-'}" ${active ? '' : 'disabled'}
                         class="w-16 text-center px-2 py-1 rounded border border-slate-300 font-bold disabled:bg-slate-100">
                 </td>
             </tr>

@@ -231,7 +231,7 @@ let grMapel = 'PAI', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInf
 const grS = v => (v === null || v === undefined) ? '' : String(v);
 const grNorm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 // nama mapel dari data lama disamakan: "Pendidikan Agama Islam" -> PAI, "Penjaskes/Olahraga" -> PJOK
-const grCanon = m => { const x = String(m).trim().toLowerCase(); if (x === 'pai' || x.includes('agama')) return 'PAI'; if (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga')) return 'PJOK'; return String(m).trim(); };
+const grCanon = m => mapelKodeDari(m) || String(m).trim();
 const grHas = (row, m) => grNorm(row[grKol]).some(x => grCanon(x) === m);
 const grSaved = (rombelId, m) => { const row = grData.find(x => grS(x.rombel_id) === grS(rombelId) && grHas(x, m)); return row ? grS(row.pegawai_id) : ''; };
 const grNilai = (rombelId, m) => { const k = m + '|' + rombelId; return k in grDraft ? grDraft[k] : grSaved(rombelId, m); };
@@ -239,7 +239,9 @@ const grKey = k => { const i = k.lastIndexOf('|'); return { m: k.slice(0, i), ri
 // kembalikan ID ke tipe aslinya (angka/UUID) saat menulis ke database
 const grRawPegawai = v => { const p = allPegawai.find(x => grS(x.id) === grS(v)); if (p) return p.id; return /^\d+$/.test(grS(v)) ? parseInt(v, 10) : v; };
 const grRombel = rid => currentRombelList.find(r => grS(r.id) === grS(rid));
-const grLabel = m => m === 'PAI' ? 'PAI (Pendidikan Agama)' : m;
+const grLabel = m => { const v = MAPEL_LIST.find(x => x.kode === m); return m === 'PAI' ? 'PAI (Pendidikan Agama)' : v ? v.name : m; };
+// mapel ini berlaku di rombel itu? (mapel di luar Master Mapel dan rombel tanpa nomor kelas dianggap berlaku)
+const grBerlaku = (m, r) => { const v = MAPEL_LIST.find(x => x.kode === m), k = kelasDariRombel(r.nama_rombel); return !v || !k || v.kelas.includes(k) || !!grSaved(r.id, m); };
 const grTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
 
 function grToast(teks, ok) {
@@ -281,12 +283,12 @@ function grRenderTA() {
 }
 
 function grRender() {
-    const set = new Set(['PAI', 'PJOK', ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grCanon(m))));
+    const set = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grCanon(m))));
     const list = [...set]; if (!list.includes(grMapel)) grMapel = list[0];
     const isi = m => currentRombelList.filter(r => grNilai(r.id, m)).length, n = Object.keys(grDraft).length;
     document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(grLabel(m))} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
         + `<button type="button" onclick="grTambahMapel()" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">+ Mapel lain</button>`;
-    const urut = currentRombelList.slice().sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
+    const urut = currentRombelList.filter(r => grBerlaku(grMapel, r)).sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
     const warn = grGuru.length === 0 ? '<p class="text-sm text-red-600 font-semibold col-span-full">Daftar guru kosong: tabel master_pegawai tidak terbaca atau belum ada isinya (cek data pegawai dan izin akses/RLS).</p>' : '';
     document.getElementById('gr-grid').innerHTML = warn + urut.map(r => {
         const rid = grS(r.id), nilai = grNilai(rid, grMapel), ubah = (grMapel + '|' + rid) in grDraft;
@@ -301,7 +303,11 @@ function grRender() {
     document.getElementById('gr-lain').innerHTML = tanpa.length ? `<div class="font-bold text-slate-600 mb-1">Penugasan tanpa mapel (${tanpa.length}):</div>` + tanpa.map(x => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1 mr-1 mb-1">${escHtml(rm[grS(x.rombel_id)] || grS(x.rombel_id))} - ${escHtml(gm[grS(x.pegawai_id)] || grS(x.pegawai_id))} <button type="button" data-id="${escHtml(grS(x.id))}" onclick="hapusGuruRombel(this.dataset.id)" class="text-red-600 font-bold" aria-label="Hapus">&times;</button></span>`).join('') : '';
 }
 window.grPilihMapel = m => { grMapel = m; grRender(); };
-window.grTambahMapel = function() { const m = (prompt('Nama mapel (mis. Bahasa Inggris, Koding):') || '').trim(); if (!m || m.includes(',') || m.includes('|')) return; const c = grCanon(m); if (!grExtra.includes(c)) grExtra.push(c); grMapel = c; grRender(); };
+window.grTambahMapel = function() {
+    const pil = MAPEL_LIST.filter(v => v.aktif !== false); const kini = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(x => kini.add(grCanon(x))));
+    const sisa = pil.filter(v => !kini.has(v.kode)); if (!sisa.length) return alert('Semua mapel di Master Mapel sudah tampil sebagai tab. Tambah mapel baru lewat menu Master Mapel.');
+    const n = parseInt(prompt('Pilih mapel yang diampu guru mapel (ketik nomornya):\n' + sisa.map((v, i) => (i + 1) + '. ' + v.name + (mapelKelasLabel(v) ? ' (' + mapelKelasLabel(v) + ')' : '')).join('\n')) || '', 10);
+    if (!n || n < 1 || n > sisa.length) return; const m = sisa[n - 1].kode; const c = m; if (!grExtra.includes(c)) grExtra.push(c); grMapel = c; grRender(); };
 window.grPilih = function(rombelId, val) { const rid = grS(rombelId), k = grMapel + '|' + rid; if (String(val) === grSaved(rid, grMapel)) delete grDraft[k]; else grDraft[k] = String(val); grInfo = null; grRender(); };
 window.grBatal = function() { grDraft = {}; grInfo = null; grRender(); };
 

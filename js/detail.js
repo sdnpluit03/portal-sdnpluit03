@@ -64,16 +64,15 @@ window.openDetail = function(id) {
 
     const raporCards = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(sm => {
         const smObj = sem[String(sm)] || {};
-        const mArr = smObj.mapel || [];
         let sum = 0, cnt = 0;
         const mapelItems = MAPEL_LIST.map((mObj, idx) => {
             const active = isMapelActiveInSemester(mObj, sm);
             if (!active) return '';
-            const mv = mArr[idx] || {};
+            const mv = bgMapel(smObj, mObj);
             const num = parseFloat(mv.nilai);
             if (!isNaN(num)) { sum += num; cnt++; }
             return `<div class="flex justify-between py-0.5 border-b border-slate-100 text-xs">
-                <span class="text-slate-600 truncate pr-2">${mObj.name}</span>
+                <span class="text-slate-600 truncate pr-2">${escHtml(mObj.name)}</span>
                 <span class="font-bold text-slate-900 shrink-0">${escHtml(mv.nilai) || '-'}</span>
             </div>`;
         }).join('');

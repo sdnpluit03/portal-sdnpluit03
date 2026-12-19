@@ -6,26 +6,71 @@
 const yearEl = document.getElementById('year');
 if (yearEl) yearEl.textContent = new Date().getFullYear();
 
-// Daftar Mata Pelajaran SD sesuai Permendikdasmen No. 13 Tahun 2025
-const MAPEL_LIST = [
-    { name: "Pendidikan Agama dan Budi Pekerti", minKelas: 1, status: "Wajib" },
-    { name: "Pendidikan Pancasila", minKelas: 1, status: "Wajib" },
-    { name: "Bahasa Indonesia", minKelas: 1, status: "Wajib" },
-    { name: "Matematika", minKelas: 1, status: "Wajib" },
-    { name: "Ilmu Pengetahuan Alam dan Sosial", minKelas: 3, status: "Wajib" },
-    { name: "Pendidikan Jasmani Olahraga dan Kesehatan", minKelas: 1, status: "Wajib" },
-    { name: "Seni dan Budaya", minKelas: 1, status: "Wajib" },
-    { name: "Bahasa Inggris", minKelas: 3, status: "Wajib" },
-    { name: "Koding dan Kecerdasan Artifisial", minKelas: 5, status: "Pilihan" },
-    { name: "Muatan Lokal", minKelas: 1, status: "Mulok" }
+// Daftar Mata Pelajaran. Bawaan di bawah dipakai sampai tabel master_mapel (sql/r13_master_mapel.sql) terbaca;
+// setelah itu isinya diganti oleh Master Mapel buatan admin (loadMasterMapel). Urutan array = nomor "slot" di Buku Induk.
+// Tiap mapel: { kode (kunci tetap), name, status ('Wajib'|'Pilihan'|'Mulok'), kelas [1..6], guru_mapel, aktif, minKelas }
+const MAPEL_BAWAAN = [
+    ['PAI', 'Pendidikan Agama dan Budi Pekerti', 'Wajib', [1, 2, 3, 4, 5, 6], true],
+    ['Pendidikan Pancasila', 'Pendidikan Pancasila', 'Wajib', [1, 2, 3, 4, 5, 6], false],
+    ['Bahasa Indonesia', 'Bahasa Indonesia', 'Wajib', [1, 2, 3, 4, 5, 6], false],
+    ['Matematika', 'Matematika', 'Wajib', [1, 2, 3, 4, 5, 6], false],
+    ['Ilmu Pengetahuan Alam dan Sosial', 'Ilmu Pengetahuan Alam dan Sosial', 'Wajib', [3, 4, 5, 6], false],
+    ['PJOK', 'Pendidikan Jasmani Olahraga dan Kesehatan', 'Wajib', [1, 2, 3, 4, 5, 6], true],
+    ['Seni dan Budaya', 'Seni dan Budaya', 'Wajib', [1, 2, 3, 4, 5, 6], false],
+    ['Bahasa Inggris', 'Bahasa Inggris', 'Wajib', [3, 4, 5, 6], false],
+    ['Koding dan Kecerdasan Artifisial', 'Koding dan Kecerdasan Artifisial', 'Pilihan', [5, 6], false],
+    ['Muatan Lokal', 'Muatan Lokal', 'Mulok', [1, 2, 3, 4, 5, 6], false]
 ];
+const mapelBentuk = (kode, name, status, kelas, guru, aktif, id, slot) => { const k = (kelas || []).map(Number).filter(x => x >= 1 && x <= 6).sort(); return { id, kode, name, status, kelas: k, guru_mapel: !!guru, aktif: aktif !== false, minKelas: k.length ? k[0] : 7, slot }; };
+const MAPEL_LIST = MAPEL_BAWAAN.map((m, i) => mapelBentuk(m[0], m[1], m[2], m[3], m[4], true, null, i));
+window.loadMasterMapel = async function() {
+    try {
+        const { data, error } = await db.from('master_mapel').select('*');
+        if (error || !data || !data.length) return false;
+        const arr = data.slice().sort((a, b) => ((a.urut ?? a.slot) - (b.urut ?? b.slot)) || (a.slot - b.slot)).map(r => mapelBentuk(r.kode, r.nama, r.jenis, r.kelas, r.guru_mapel, r.aktif, r.id, r.slot));
+        MAPEL_LIST.splice(0, MAPEL_LIST.length, ...arr);
+        return true;
+    } catch (e) { return false; }
+};
+// ---- nilai mapel di Buku Induk (bagian_g.semester[n]) disimpan menurut KODE mapel: mapel_k = { KODE: { kkm, nilai } }.
+// Data lama berupa larik menurut posisi (mapel[slot]) tetap terbaca; baru diubah ke bentuk kode saat disimpan.
+function bgMapel(smObj, m) {
+    const k = smObj && smObj.mapel_k; if (k && k[m.kode]) return k[m.kode];
+    const lama = smObj && smObj.mapel; return (lama && m.slot !== undefined && m.slot !== null && lama[m.slot]) || {};
+}
+function bgMigrasi(smObj) {
+    if (!smObj.mapel_k) {
+        const mk = {}; MAPEL_LIST.forEach(m => { const v = bgMapel(smObj, m); if (v && (v.kkm || v.nilai)) mk[m.kode] = { ...v }; });
+        smObj.mapel_k = mk; delete smObj.mapel;
+    }
+    return smObj.mapel_k;
+}
+// "Kls 5-6" / "Kls 1, 3" untuk label; kosong bila berlaku di semua kelas
+function mapelKelasLabel(m) {
+    const k = m.kelas || []; if (k.length === 6) return ''; if (!k.length) return 'belum dipakai';
+    const out = []; let i = 0;
+    while (i < k.length) { let j = i; while (j + 1 < k.length && k[j + 1] === k[j] + 1) j++; out.push(j > i ? k[i] + '\u2013' + k[j] : String(k[i])); i = j + 1; }
+    return 'Kls ' + out.join(', ');
+}
+// token apa pun (kode, nama, atau penulisan lama seperti "Pendidikan Agama Islam") -> kode mapel, atau null bila tidak dikenal
+function mapelKodeDari(token) {
+    const x = String(token || '').trim().toLowerCase(); if (!x) return null;
+    const m = MAPEL_LIST.find(v => v.kode.toLowerCase() === x) || MAPEL_LIST.find(v => v.name.toLowerCase() === x);
+    if (m) return m.kode;
+    const ada = k => MAPEL_LIST.some(v => v.kode === k);
+    if (ada('PAI') && (x === 'pai' || x.includes('agama'))) return 'PAI';
+    if (ada('PJOK') && (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga'))) return 'PJOK';
+    return null;
+}
+// nomor kelas dari nama rombel ("Kelas 3 A" -> 3), null bila tidak terbaca
+const kelasDariRombel = nama => { const m = String(nama || '').match(/[1-6]/); return m ? +m[0] : null; };
 
 function getKelasFromSemester(sm) {
     return Math.ceil(parseInt(sm, 10) / 2);
 }
 
 function isMapelActiveInSemester(mapelObj, sm) {
-    return getKelasFromSemester(sm) >= mapelObj.minKelas;
+    return (mapelObj.kelas || []).includes(getKelasFromSemester(sm));
 }
 
 const ROLE_ALLOWED_TABS = {
@@ -182,6 +227,7 @@ async function showDashboard(user) {
         document.getElementById('user-name').textContent = user.email;
     }
 
+    await loadMasterMapel();
     applyRoleDashboardChrome();
     buildNavMenu();
     document.getElementById('app-footer').classList.remove('hidden');
@@ -191,7 +237,7 @@ async function showDashboard(user) {
 
 window.switchTab = function(tab) {
     if (currentRole !== 'admin') return;
-    const tabs = ['siswa', 'rombel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat', 'mutasi', 'dashboard'];
+    const tabs = ['siswa', 'rombel', 'mapel', 'pegawai', 'users', 'profil-pegawai', 'absensi', 'nilai', 'kunjungan', 'csv', 'riwayat', 'surat', 'mutasi', 'dashboard'];
     tabs.forEach(t => {
         const sec = document.getElementById('section-' + t);
         const btn = document.getElementById('tab-btn-' + t);

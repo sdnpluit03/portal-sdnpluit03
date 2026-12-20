@@ -60,6 +60,7 @@ function mapelKodeDari(token) {
     const x = String(token || '').trim().toLowerCase(); if (!x) return null;
     const m = MAPEL_LIST.find(v => String(v.kode).toLowerCase() === x) || MAPEL_LIST.find(v => v.kode_lama && v.kode_lama.toLowerCase() === x) || MAPEL_LIST.find(v => v.name.toLowerCase() === x);
     if (m) return m.kode;
+    const byId = MAPEL_LIST.find(v => v.id !== null && v.id !== undefined && String(v.id) === x); if (byId) return byId.kode;     // token berupa ID angka
     const lama = k => MAPEL_LIST.find(v => v.kode_lama === k);     // PAI / PJOK bawaan dicari lewat kode lamanya, bukan lewat nama
     if (x === 'pai' || x.includes('agama')) { const v = lama('PAI'); if (v) return v.kode; }
     if (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga')) { const v = lama('PJOK'); if (v) return v.kode; }

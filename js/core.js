@@ -8,7 +8,7 @@ if (yearEl) yearEl.textContent = new Date().getFullYear();
 
 // Daftar Mata Pelajaran. Bawaan di bawah dipakai sampai tabel master_mapel (sql/r13_master_mapel.sql) terbaca;
 // setelah itu isinya diganti oleh Master Mapel buatan admin (loadMasterMapel). Urutan array = nomor "slot" di Buku Induk.
-// Tiap mapel: { kode (kunci tetap), name, status ('Wajib'|'Pilihan'|'Mulok'), kelas [1..6], guru_mapel, aktif, minKelas }
+// Tiap mapel: { kode (ID angka tetap, berupa teks), kode_lama (kunci teks sebelum r14, hanya untuk membaca data lama), name, status ('Wajib'|'Pilihan'|'Mulok'), kelas [1..6], guru_mapel, aktif, minKelas }
 const MAPEL_BAWAAN = [
     ['PAI', 'Pendidikan Agama dan Budi Pekerti', 'Wajib', [1, 2, 3, 4, 5, 6], true],
     ['Pendidikan Pancasila', 'Pendidikan Pancasila', 'Wajib', [1, 2, 3, 4, 5, 6], false],
@@ -21,13 +21,13 @@ const MAPEL_BAWAAN = [
     ['Koding dan Kecerdasan Artifisial', 'Koding dan Kecerdasan Artifisial', 'Pilihan', [5, 6], false],
     ['Muatan Lokal', 'Muatan Lokal', 'Mulok', [1, 2, 3, 4, 5, 6], false]
 ];
-const mapelBentuk = (kode, name, status, kelas, guru, aktif, id, slot) => { const k = (kelas || []).map(Number).filter(x => x >= 1 && x <= 6).sort(); return { id, kode, name, status, kelas: k, guru_mapel: !!guru, aktif: aktif !== false, minKelas: k.length ? k[0] : 7, slot }; };
-const MAPEL_LIST = MAPEL_BAWAAN.map((m, i) => mapelBentuk(m[0], m[1], m[2], m[3], m[4], true, null, i));
+const mapelBentuk = (kode, name, status, kelas, guru, aktif, id, slot, kodeLama) => { const k = (kelas || []).map(Number).filter(x => x >= 1 && x <= 6).sort(); return { id, kode, name, status, kelas: k, guru_mapel: !!guru, aktif: aktif !== false, minKelas: k.length ? k[0] : 7, slot, kode_lama: kodeLama || null }; };
+const MAPEL_LIST = MAPEL_BAWAAN.map((m, i) => mapelBentuk(m[0], m[1], m[2], m[3], m[4], true, null, i, m[0]));
 window.loadMasterMapel = async function() {
     try {
         const { data, error } = await db.from('master_mapel').select('*');
         if (error || !data || !data.length) return false;
-        const arr = data.slice().sort((a, b) => ((a.urut ?? a.slot) - (b.urut ?? b.slot)) || (a.slot - b.slot)).map(r => mapelBentuk(r.kode, r.nama, r.jenis, r.kelas, r.guru_mapel, r.aktif, r.id, r.slot));
+        const arr = data.slice().sort((a, b) => ((a.urut ?? a.slot) - (b.urut ?? b.slot)) || (a.slot - b.slot)).map(r => mapelBentuk(r.kode, r.nama, r.jenis, r.kelas, r.guru_mapel, r.aktif, r.id, r.slot, r.kode_lama));
         MAPEL_LIST.splice(0, MAPEL_LIST.length, ...arr);
         return true;
     } catch (e) { return false; }
@@ -36,12 +36,15 @@ window.loadMasterMapel = async function() {
 // Data lama berupa larik menurut posisi (mapel[slot]) tetap terbaca; baru diubah ke bentuk kode saat disimpan.
 function bgMapel(smObj, m) {
     const k = smObj && smObj.mapel_k; if (k && k[m.kode]) return k[m.kode];
+    if (k && m.kode_lama && k[m.kode_lama]) return k[m.kode_lama];     // kunci teks lama (sebelum kode jadi angka)
     const lama = smObj && smObj.mapel; return (lama && m.slot !== undefined && m.slot !== null && lama[m.slot]) || {};
 }
 function bgMigrasi(smObj) {
     if (!smObj.mapel_k) {
         const mk = {}; MAPEL_LIST.forEach(m => { const v = bgMapel(smObj, m); if (v && (v.kkm || v.nilai)) mk[m.kode] = { ...v }; });
         smObj.mapel_k = mk; delete smObj.mapel;
+    } else {     // pindahkan kunci teks lama ke kode angka
+        MAPEL_LIST.forEach(m => { if (m.kode_lama && m.kode_lama !== m.kode && smObj.mapel_k[m.kode_lama]) { if (!smObj.mapel_k[m.kode]) smObj.mapel_k[m.kode] = smObj.mapel_k[m.kode_lama]; delete smObj.mapel_k[m.kode_lama]; } });
     }
     return smObj.mapel_k;
 }
@@ -55,11 +58,11 @@ function mapelKelasLabel(m) {
 // token apa pun (kode, nama, atau penulisan lama seperti "Pendidikan Agama Islam") -> kode mapel, atau null bila tidak dikenal
 function mapelKodeDari(token) {
     const x = String(token || '').trim().toLowerCase(); if (!x) return null;
-    const m = MAPEL_LIST.find(v => v.kode.toLowerCase() === x) || MAPEL_LIST.find(v => v.name.toLowerCase() === x);
+    const m = MAPEL_LIST.find(v => String(v.kode).toLowerCase() === x) || MAPEL_LIST.find(v => v.kode_lama && v.kode_lama.toLowerCase() === x) || MAPEL_LIST.find(v => v.name.toLowerCase() === x);
     if (m) return m.kode;
-    const ada = k => MAPEL_LIST.some(v => v.kode === k);
-    if (ada('PAI') && (x === 'pai' || x.includes('agama'))) return 'PAI';
-    if (ada('PJOK') && (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga'))) return 'PJOK';
+    const lama = k => MAPEL_LIST.find(v => v.kode_lama === k);     // PAI / PJOK bawaan dicari lewat kode lamanya, bukan lewat nama
+    if (x === 'pai' || x.includes('agama')) { const v = lama('PAI'); if (v) return v.kode; }
+    if (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga')) { const v = lama('PJOK'); if (v) return v.kode; }
     return null;
 }
 // nomor kelas dari nama rombel ("Kelas 3 A" -> 3), null bila tidak terbaca

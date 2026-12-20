@@ -22,7 +22,7 @@ function mpBaris(id, v, opt) {
     const ks = [1, 2, 3, 4, 5, 6].map(k => `<label class="inline-flex flex-col items-center text-[10px] font-bold text-slate-500 w-8"><input type="checkbox" data-id="${id}" data-f="kelas" data-k="${k}" ${v.kelas.includes(k) ? 'checked' : ''} onchange="mpUbah(this)" class="w-4 h-4 accent-blue-700">${k}</label>`).join('');
     return `<tr class="border-t border-slate-100 ${v.aktif ? '' : 'bg-slate-50 opacity-70'}">
         <td class="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">${opt.no}</td>
-        <td class="px-3 py-2 min-w-[220px]"><input data-id="${id}" data-f="nama" value="${escHtml(v.nama)}" oninput="mpUbah(this)" class="${mpIn}" aria-label="Nama mapel">${opt.kode ? `<div class="text-[10px] text-slate-400 mt-0.5">kode: ${escHtml(opt.kode)}</div>` : ''}</td>
+        <td class="px-3 py-2 min-w-[220px]"><input data-id="${id}" data-f="nama" value="${escHtml(v.nama)}" oninput="mpUbah(this)" class="${mpIn}" aria-label="Nama mapel">${opt.kode ? `<div class="text-[10px] text-slate-400 mt-0.5">ID: ${escHtml(opt.kode)}</div>` : ''}</td>
         <td class="px-3 py-2"><select data-id="${id}" data-f="jenis" onchange="mpUbah(this)" class="${mpIn}" aria-label="Jenis">${['Wajib', 'Pilihan', 'Mulok'].map(j => `<option ${v.jenis === j ? 'selected' : ''}>${j}</option>`).join('')}</select></td>
         <td class="px-3 py-2"><div class="flex gap-0.5">${ks}</div></td>
         <td class="px-3 py-2 text-center"><input type="checkbox" data-id="${id}" data-f="guru_mapel" ${v.guru_mapel ? 'checked' : ''} onchange="mpUbah(this)" class="w-4 h-4 accent-blue-700" aria-label="Guru mapel"></td>

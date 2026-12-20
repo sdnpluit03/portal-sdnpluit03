@@ -227,7 +227,7 @@ window.loadRombelByTA = async function() {
 // Relasi: guru_rombel.rombel_id -> rombel.id -> rombel.tahun_ajaran_id, guru_rombel.pegawai_id -> master_pegawai.id
 // Semua perbandingan ID memakai String() supaya aman untuk ID angka maupun UUID.
 // ==========================================
-let grMapel = 'PAI', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInfo = null, grBusy = false, grKol = 'mata_pelajaran';
+let grMapel = '', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInfo = null, grBusy = false, grKol = 'mata_pelajaran';
 const grS = v => (v === null || v === undefined) ? '' : String(v);
 const grNorm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 // nama mapel dari data lama disamakan: "Pendidikan Agama Islam" -> PAI, "Penjaskes/Olahraga" -> PJOK
@@ -239,7 +239,7 @@ const grKey = k => { const i = k.lastIndexOf('|'); return { m: k.slice(0, i), ri
 // kembalikan ID ke tipe aslinya (angka/UUID) saat menulis ke database
 const grRawPegawai = v => { const p = allPegawai.find(x => grS(x.id) === grS(v)); if (p) return p.id; return /^\d+$/.test(grS(v)) ? parseInt(v, 10) : v; };
 const grRombel = rid => currentRombelList.find(r => grS(r.id) === grS(rid));
-const grLabel = m => { const v = MAPEL_LIST.find(x => x.kode === m); return m === 'PAI' ? 'PAI (Pendidikan Agama)' : v ? v.name : m; };
+const grLabel = m => { const v = MAPEL_LIST.find(x => x.kode === m); return v && v.kode_lama === 'PAI' ? 'PAI (Pendidikan Agama)' : v ? v.name : m; };
 // mapel ini berlaku di rombel itu? (mapel di luar Master Mapel dan rombel tanpa nomor kelas dianggap berlaku)
 const grBerlaku = (m, r) => { const v = MAPEL_LIST.find(x => x.kode === m), k = kelasDariRombel(r.nama_rombel); return !v || !k || v.kelas.includes(k) || !!grSaved(r.id, m); };
 const grTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
@@ -294,7 +294,7 @@ function grRender() {
         const rid = grS(r.id), nilai = grNilai(rid, grMapel), ubah = (grMapel + '|' + rid) in grDraft;
         const yatim = nilai && !grGuru.some(g => grS(g.id) === nilai) ? `<option value="${escHtml(nilai)}" selected>Pegawai #${escHtml(nilai)} (tidak ada di daftar pegawai)</option>` : '';
         return `<label class="block rounded-xl border ${ubah ? 'border-amber-300 bg-amber-50/60' : nilai ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3"><span class="flex items-center justify-between text-sm font-extrabold text-blue-900 mb-1">${escHtml(r.nama_rombel)}<span class="text-[10px] font-bold ${ubah ? 'text-amber-700' : 'text-emerald-700'}">${ubah ? 'belum disimpan' : nilai ? 'tersimpan' : ''}</span></span>
-            <select data-rid="${escHtml(rid)}" onchange="grPilih(this.dataset.rid, this.value)" aria-label="Guru ${escHtml(grMapel)} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${yatim}${grGuru.map(g => `<option value="${escHtml(grS(g.id))}" ${grS(g.id) === nilai ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
+            <select data-rid="${escHtml(rid)}" onchange="grPilih(this.dataset.rid, this.value)" aria-label="Guru ${escHtml(grLabel(grMapel))} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${yatim}${grGuru.map(g => `<option value="${escHtml(grS(g.id))}" ${grS(g.id) === nilai ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
     }).join('');
     const cls = 'px-5 py-2.5 rounded-xl text-sm font-bold transition', off = n && !grBusy ? '' : 'disabled';
     const info = grInfo ? `<div class="w-full rounded-xl px-4 py-2.5 text-sm font-bold ${grInfo.ok ? 'bg-emerald-50 border border-emerald-300 text-emerald-800' : 'bg-red-50 border border-red-300 text-red-700'}">${grInfo.ok ? '&#10003; ' : '&#9888; '}${escHtml(grInfo.teks)}</div>` : '';

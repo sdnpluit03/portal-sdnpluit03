@@ -12,7 +12,7 @@ const NL_JENIS = ['UH1', 'UH2', 'UH3', 'UH4', 'UH5', 'UH6', 'UTS', 'UAS'];
 const nl = { sis: [], sisById: {}, sm: 1, rombelNama: '', rec: null, i: 0, key: '', izin: null, rombels: [], byName: {}, ta: null, bobot: {}, b: NL_BAWAAN, cache: {}, draft: {}, jenis: 'UH1', uhN: 3, busy: false, info: null, galat: '' };
 
 const nlS = v => (v === null || v === undefined) ? '' : String(v);
-const nlKey = i => MAPEL_LIST[i].kode;     // kunci tetap dari Master Mapel (PAI = Pendidikan Agama, semua agama)
+const nlKey = i => MAPEL_LIST[i].kode;     // ID angka tetap dari Master Mapel
 const nlNum = s => { const t = nlS(s).trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return isNaN(n) ? null : n; };
 const nlTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
 const nlErr = e => /nilai_komponen|bobot_nilai|does not exist|schema cache/i.test((e && e.message) || '') ? 'Tabel nilai belum dibuat. Jalankan sql/r7_nilai.sql di Supabase (SQL Editor), lalu muat ulang halaman.' : ((e && e.message) || 'gagal');
@@ -264,7 +264,7 @@ window.nlKeBukuInduk = async function() {
 };
 
 // ---------- pengaturan bobot (admin) ----------
-const nlBobotBaris = () => [['*', 'Semua mapel (default)']].concat(MAPEL_LIST.map((m, i) => [nlKey(i), m.name + (i === 0 ? ' (PAI/Agama)' : i === 5 ? ' (PJOK)' : '')]));
+const nlBobotBaris = () => [['*', 'Semua mapel (default)']].concat(MAPEL_LIST.map((m, i) => [nlKey(i), m.name + (m.kode_lama === 'PAI' ? ' (PAI/Agama)' : m.kode_lama === 'PJOK' ? ' (PJOK)' : '')]));
 function nlBobotRender() {
     const box = document.getElementById('nl-bobot'); if (!box) return;
     const inp = 'w-16 text-center px-1.5 py-1 rounded border border-slate-300 text-sm bg-white';

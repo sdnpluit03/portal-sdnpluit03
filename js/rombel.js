@@ -231,7 +231,16 @@ let grMapel = '', grData = [], grGuru = [], grExtra = [], grDraft = {}, grInfo =
 const grS = v => (v === null || v === undefined) ? '' : String(v);
 const grNorm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 // nama mapel dari data lama disamakan: "Pendidikan Agama Islam" -> PAI, "Penjaskes/Olahraga" -> PJOK
-const grCanon = m => mapelKodeDari(m) || String(m).trim();
+// token penugasan agama non-Islam berbentuk "ID@Agama" (mis. "1@Kristen"); tanpa @ berarti agama Islam (bawaan)
+const grBase = k => String(k).split('@')[0];
+const grCanon = m => {
+    const [a, b] = String(m).split('@'), c = mapelKodeDari(a) || a.trim();
+    let ag = normAgama(b); if (!b) { const n = normAgama(a); if (n !== a.trim() && /agama/i.test(a)) ag = n; else ag = ''; }
+    return (ag && ag !== 'Islam' && AGAMA_LIST.includes(ag)) ? c + '@' + ag : c;
+};
+const grMapelAgama = m => { const v = MAPEL_LIST.find(x => x.kode === m); return !!(v && v.agama); };
+// agama non-Islam yang ada di rombel itu (siswa aktif) + jumlahnya
+const grAgamaRombel = r => { const o = {}; allSiswa.forEach(s => { if (s.rombel_saat_ini === r.nama_rombel && (s.status_siswa || 'Aktif') === 'Aktif') { const a = agamaSiswa(s); if (a && a !== 'Islam') o[a] = (o[a] || 0) + 1; } }); return o; };
 const grHas = (row, m) => grNorm(row[grKol]).some(x => grCanon(x) === m);
 const grSaved = (rombelId, m) => { const row = grData.find(x => grS(x.rombel_id) === grS(rombelId) && grHas(x, m)); return row ? grS(row.pegawai_id) : ''; };
 const grNilai = (rombelId, m) => { const k = m + '|' + rombelId; return k in grDraft ? grDraft[k] : grSaved(rombelId, m); };
@@ -239,7 +248,7 @@ const grKey = k => { const i = k.lastIndexOf('|'); return { m: k.slice(0, i), ri
 // kembalikan ID ke tipe aslinya (angka/UUID) saat menulis ke database
 const grRawPegawai = v => { const p = allPegawai.find(x => grS(x.id) === grS(v)); if (p) return p.id; return /^\d+$/.test(grS(v)) ? parseInt(v, 10) : v; };
 const grRombel = rid => currentRombelList.find(r => grS(r.id) === grS(rid));
-const grLabel = m => { const v = MAPEL_LIST.find(x => x.kode === m); return v && v.kode_lama === 'PAI' ? 'PAI (Pendidikan Agama)' : v ? v.name : m; };
+const grLabel = m => { const v = MAPEL_LIST.find(x => x.kode === m); return v ? v.name : m; };
 // mapel ini berlaku di rombel itu? (mapel di luar Master Mapel dan rombel tanpa nomor kelas dianggap berlaku)
 const grBerlaku = (m, r) => { const v = MAPEL_LIST.find(x => x.kode === m), k = kelasDariRombel(r.nama_rombel); return !v || !k || v.kelas.includes(k) || !!grSaved(r.id, m); };
 const grTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
@@ -283,18 +292,33 @@ function grRenderTA() {
 }
 
 function grRender() {
-    const set = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grCanon(m))));
+    const set = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(m => set.add(grBase(grCanon(m)))));
     const list = [...set]; if (!list.includes(grMapel)) grMapel = list[0];
     const isi = m => currentRombelList.filter(r => grNilai(r.id, m)).length, n = Object.keys(grDraft).length;
     document.getElementById('gr-tabs').innerHTML = list.map(m => `<button type="button" onclick="grPilihMapel(this.dataset.m)" data-m="${escHtml(m)}" class="px-4 py-2 rounded-xl text-sm font-bold transition ${m === grMapel ? 'bg-blue-700 text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'}">${escHtml(grLabel(m))} <span class="text-[11px] font-semibold opacity-80">${isi(m)}/${currentRombelList.length}</span></button>`).join('')
         + `<button type="button" onclick="grTambahMapel()" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600">+ Mapel lain</button>`;
     const urut = currentRombelList.filter(r => grBerlaku(grMapel, r)).sort((a, b) => String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
     const warn = grGuru.length === 0 ? '<p class="text-sm text-red-600 font-semibold col-span-full">Daftar guru kosong: tabel master_pegawai tidak terbaca atau belum ada isinya (cek data pegawai dan izin akses/RLS).</p>' : '';
-    document.getElementById('gr-grid').innerHTML = warn + urut.map(r => {
-        const rid = grS(r.id), nilai = grNilai(rid, grMapel), ubah = (grMapel + '|' + rid) in grDraft;
+    const pilih = (rid, key, judul) => {
+        const nilai = grNilai(rid, key), ubah = (key + '|' + rid) in grDraft;
         const yatim = nilai && !grGuru.some(g => grS(g.id) === nilai) ? `<option value="${escHtml(nilai)}" selected>Pegawai #${escHtml(nilai)} (tidak ada di daftar pegawai)</option>` : '';
-        return `<label class="block rounded-xl border ${ubah ? 'border-amber-300 bg-amber-50/60' : nilai ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3"><span class="flex items-center justify-between text-sm font-extrabold text-blue-900 mb-1">${escHtml(r.nama_rombel)}<span class="text-[10px] font-bold ${ubah ? 'text-amber-700' : 'text-emerald-700'}">${ubah ? 'belum disimpan' : nilai ? 'tersimpan' : ''}</span></span>
-            <select data-rid="${escHtml(rid)}" onchange="grPilih(this.dataset.rid, this.value)" aria-label="Guru ${escHtml(grLabel(grMapel))} ${escHtml(r.nama_rombel)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${yatim}${grGuru.map(g => `<option value="${escHtml(grS(g.id))}" ${grS(g.id) === nilai ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></label>`;
+        return `<div class="${judul ? 'mt-2 pt-2 border-t border-slate-200' : ''}"><span class="flex items-center justify-between text-[11px] font-bold text-slate-600 mb-1">${escHtml(judul || '')}<span class="text-[10px] font-bold ${ubah ? 'text-amber-700' : 'text-emerald-700'}">${ubah ? 'belum disimpan' : nilai ? 'tersimpan' : ''}</span></span>
+            <select data-rid="${escHtml(rid)}" data-key="${escHtml(key)}" onchange="grPilih(this.dataset.rid, this.value, this.dataset.key)" aria-label="Guru ${escHtml(grLabel(grBase(key)))}${judul ? ' ' + escHtml(judul) : ''} ${escHtml((grRombel(rid) || {}).nama_rombel || '')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"><option value="">- belum ada -</option>${yatim}${grGuru.map(g => `<option value="${escHtml(grS(g.id))}" ${grS(g.id) === nilai ? 'selected' : ''}>${escHtml(g.label)}</option>`).join('')}</select></div>`;
+    };
+    const agm = grMapelAgama(grMapel);
+    const semua = {}; if (agm) urut.forEach(r => { const o = grAgamaRombel(r); Object.keys(o).forEach(a => { semua[a] = (semua[a] || 0) + 1; }); });
+    const massal = Object.keys(semua).map(a => `<div class="col-span-full flex flex-wrap items-center gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3"><b class="text-slate-700">Guru agama ${escHtml(a)} untuk semua rombel yang punya siswa ${escHtml(a)} (${semua[a]} rombel):</b><select id="gr-mass-${escHtml(a)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"><option value="">- pilih guru -</option>${grGuru.map(g => `<option value="${escHtml(grS(g.id))}">${escHtml(g.label)}</option>`).join('')}</select><button type="button" data-a="${escHtml(a)}" onclick="grPasangSemua(this.dataset.a)" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold">Pasang</button></div>`).join('');
+    document.getElementById('gr-grid').innerHTML = warn + massal + urut.map(r => {
+        const rid = grS(r.id), ex = agm ? { ...grAgamaRombel(r) } : {};
+        if (agm) grData.forEach(x => { if (grS(x.rombel_id) === rid) grNorm(x[grKol]).forEach(t => { const c = grCanon(t); if (grBase(c) === grMapel && c.includes('@')) ex[c.split('@')[1]] = ex[c.split('@')[1]] || 0; }); });
+        const ags = Object.keys(ex).sort((a, b) => AGAMA_LIST.indexOf(a) - AGAMA_LIST.indexOf(b));
+        const keys = [grMapel, ...ags.map(a => grMapel + '@' + a)];
+        const ubah = keys.some(k => (k + '|' + rid) in grDraft), nilai = keys.some(k => grNilai(rid, k));
+        const kurang = ags.filter(a => ex[a] > 0 && !grNilai(rid, grMapel + '@' + a));
+        return `<div class="block rounded-xl border ${ubah ? 'border-amber-300 bg-amber-50/60' : nilai ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3"><span class="block text-sm font-extrabold text-blue-900 mb-1">${escHtml(r.nama_rombel)}</span>`
+            + pilih(rid, grMapel, agm ? 'Guru agama Islam' : '')
+            + ags.map(a => pilih(rid, grMapel + '@' + a, `Guru agama ${a}` + (ex[a] ? ` (${ex[a]} siswa)` : ''))).join('')
+            + (kurang.length ? `<p class="text-[11px] font-bold text-red-600 mt-1">&#9888; Guru agama ${escHtml(kurang.join(', '))} belum diatur</p>` : '') + '</div>';
     }).join('');
     const cls = 'px-5 py-2.5 rounded-xl text-sm font-bold transition', off = n && !grBusy ? '' : 'disabled';
     const info = grInfo ? `<div class="w-full rounded-xl px-4 py-2.5 text-sm font-bold ${grInfo.ok ? 'bg-emerald-50 border border-emerald-300 text-emerald-800' : 'bg-red-50 border border-red-300 text-red-700'}">${grInfo.ok ? '&#10003; ' : '&#9888; '}${escHtml(grInfo.teks)}</div>` : '';
@@ -304,11 +328,16 @@ function grRender() {
 }
 window.grPilihMapel = m => { grMapel = m; grRender(); };
 window.grTambahMapel = function() {
-    const pil = MAPEL_LIST.filter(v => v.aktif !== false); const kini = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(x => kini.add(grCanon(x))));
+    const pil = MAPEL_LIST.filter(v => v.aktif !== false); const kini = new Set([...MAPEL_LIST.filter(v => v.guru_mapel && v.aktif !== false).map(v => v.kode), ...grExtra]); grData.forEach(r => grNorm(r[grKol]).forEach(x => kini.add(grBase(grCanon(x)))));
     const sisa = pil.filter(v => !kini.has(v.kode)); if (!sisa.length) return alert('Semua mapel di Master Mapel sudah tampil sebagai tab. Tambah mapel baru lewat menu Master Mapel.');
     const n = parseInt(prompt('Pilih mapel yang diampu guru mapel (ketik nomornya):\n' + sisa.map((v, i) => (i + 1) + '. ' + v.name + (mapelKelasLabel(v) ? ' (' + mapelKelasLabel(v) + ')' : '')).join('\n')) || '', 10);
     if (!n || n < 1 || n > sisa.length) return; const m = sisa[n - 1].kode; const c = m; if (!grExtra.includes(c)) grExtra.push(c); grMapel = c; grRender(); };
-window.grPilih = function(rombelId, val) { const rid = grS(rombelId), k = grMapel + '|' + rid; if (String(val) === grSaved(rid, grMapel)) delete grDraft[k]; else grDraft[k] = String(val); grInfo = null; grRender(); };
+window.grPilih = function(rombelId, val, key) { const rid = grS(rombelId), kk = key || grMapel, k = kk + '|' + rid; if (String(val) === grSaved(rid, kk)) delete grDraft[k]; else grDraft[k] = String(val); grInfo = null; grRender(); };
+window.grPasangSemua = function(ag) {
+    const el = document.getElementById('gr-mass-' + ag), v = el ? el.value : ''; if (!v) return alert('Pilih guru dulu.');
+    currentRombelList.filter(r => grBerlaku(grMapel, r) && grAgamaRombel(r)[ag] > 0).forEach(r => { const rid = grS(r.id), key = grMapel + '@' + ag, k = key + '|' + rid; if (v === grSaved(rid, key)) delete grDraft[k]; else grDraft[k] = v; });
+    grInfo = null; grRender();
+};
 window.grBatal = function() { grDraft = {}; grInfo = null; grRender(); };
 
 async function grTerapkan(mapel, rid, pegawaiId) {
@@ -343,7 +372,7 @@ window.grSimpan = async function() {
             // verifikasi: baca ulang dari database, harus sama dengan yang dipilih
             if (grSaved(rid, m) !== grS(grDraft[k])) throw new Error('data di database tidak berubah');
             ok.push(k); delete grDraft[k];
-        } catch (e) { gagal.push(`${m} ${nama}: ${e.message}`); }
+        } catch (e) { gagal.push(`${grLabel(grBase(m))}${m.includes('@') ? ' ' + m.split('@')[1] : ''} ${nama}: ${e.message}`); }
     }
     grBusy = false;
     const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });

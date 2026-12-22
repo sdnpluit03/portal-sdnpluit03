@@ -132,7 +132,7 @@ function saveCurrentSemesterGToDraft() {
     const prevSm = draftExtra.bagian_g.semester[currentSemesterG] || {}, mapelK = {};
     MAPEL_LIST.forEach((m, idx) => {
         const kkm = document.getElementById(`gs-kkm-${idx}`).value.trim(), nilai = document.getElementById(`gs-val-${idx}`).value.trim();
-        if (kkm || nilai) mapelK[m.kode] = { ...bgMapel(prevSm, m), kkm, nilai };
+        if (kkm || nilai) { const lama = bgMapel(prevSm, m); mapelK[m.kode] = { ...lama, ...(m.agama && !lama.agama ? { agama: normAgama((document.getElementById('f-agama') || {}).value) } : {}), kkm, nilai }; }
     });
     draftExtra.bagian_g.semester[currentSemesterG] = {
         ta: document.getElementById('gs-ta').value.trim(),
@@ -184,7 +184,7 @@ function loadSemesterGFromDraft(sm) {
             <tr class="${active ? '' : 'bg-slate-50/80 opacity-55'}">
                 <td class="px-3 py-1.5 text-slate-500 font-semibold">${idx + 1}</td>
                 <td class="px-3 py-1.5 font-medium text-slate-800">
-                    ${escHtml(mObj.name)}${badge}
+                    ${escHtml(mObj.agama ? mapelNama(mObj, mVal.agama || normAgama((document.getElementById('f-agama') || {}).value)) : mObj.name)}${badge}
                     ${!active ? `<span class="block text-[10px] text-slate-400 italic">Tidak diajarkan di Kelas ${getKelasFromSemester(sm)}</span>` : ''}
                 </td>
                 <td class="px-2 py-1 text-center">

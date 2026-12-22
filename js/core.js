@@ -21,13 +21,13 @@ const MAPEL_BAWAAN = [
     ['Koding dan Kecerdasan Artifisial', 'Koding dan Kecerdasan Artifisial', 'Pilihan', [5, 6], false],
     ['Muatan Lokal', 'Muatan Lokal', 'Mulok', [1, 2, 3, 4, 5, 6], false]
 ];
-const mapelBentuk = (kode, name, status, kelas, guru, aktif, id, slot, kodeLama) => { const k = (kelas || []).map(Number).filter(x => x >= 1 && x <= 6).sort(); return { id, kode, name, status, kelas: k, guru_mapel: !!guru, aktif: aktif !== false, minKelas: k.length ? k[0] : 7, slot, kode_lama: kodeLama || null }; };
+const mapelBentuk = (kode, nameT, status, kelas, guru, aktif, id, slot, kodeLama, agama) => { const name = String(nameT || '').replace(/\s*\{agama\}/g, ''); const k = (kelas || []).map(Number).filter(x => x >= 1 && x <= 6).sort(); return { id, kode, name, status, kelas: k, guru_mapel: !!guru, aktif: aktif !== false, minKelas: k.length ? k[0] : 7, slot, kode_lama: kodeLama || null, nameT, agama: agama === undefined || agama === null ? kodeLama === 'PAI' : !!agama }; };
 const MAPEL_LIST = MAPEL_BAWAAN.map((m, i) => mapelBentuk(m[0], m[1], m[2], m[3], m[4], true, null, i, m[0]));
 window.loadMasterMapel = async function() {
     try {
         const { data, error } = await db.from('master_mapel').select('*');
         if (error || !data || !data.length) return false;
-        const arr = data.slice().sort((a, b) => ((a.urut ?? a.slot) - (b.urut ?? b.slot)) || (a.slot - b.slot)).map(r => mapelBentuk(r.kode, r.nama, r.jenis, r.kelas, r.guru_mapel, r.aktif, r.id, r.slot, r.kode_lama));
+        const arr = data.slice().sort((a, b) => ((a.urut ?? a.slot) - (b.urut ?? b.slot)) || (a.slot - b.slot)).map(r => mapelBentuk(r.kode, r.nama, r.jenis, r.kelas, r.guru_mapel, r.aktif, r.id, r.slot, r.kode_lama, r.agama));
         MAPEL_LIST.splice(0, MAPEL_LIST.length, ...arr);
         return true;
     } catch (e) { return false; }
@@ -57,7 +57,7 @@ function mapelKelasLabel(m) {
 }
 // token apa pun (kode, nama, atau penulisan lama seperti "Pendidikan Agama Islam") -> kode mapel, atau null bila tidak dikenal
 function mapelKodeDari(token) {
-    const x = String(token || '').trim().toLowerCase(); if (!x) return null;
+    const x = String(token || '').split('@')[0].trim().toLowerCase(); if (!x) return null;
     const m = MAPEL_LIST.find(v => String(v.kode).toLowerCase() === x) || MAPEL_LIST.find(v => v.kode_lama && v.kode_lama.toLowerCase() === x) || MAPEL_LIST.find(v => v.name.toLowerCase() === x);
     if (m) return m.kode;
     const byId = MAPEL_LIST.find(v => v.id !== null && v.id !== undefined && String(v.id) === x); if (byId) return byId.kode;     // token berupa ID angka
@@ -66,6 +66,24 @@ function mapelKodeDari(token) {
     if (x === 'pjok' || x.includes('jasmani') || x.includes('penjas') || x.includes('olahraga')) { const v = lama('PJOK'); if (v) return v.kode; }
     return null;
 }
+// ---- mapel agama: satu mapel (satu ID) yang namanya mengikuti agama siswa. Nama di Master Mapel memakai {agama}, mis. "Pendidikan Agama {agama} dan Budi Pekerti".
+const AGAMA_LIST = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
+function normAgama(v) {
+    const x = String(v || '').trim().toLowerCase(); if (!x) return '';
+    if (x.includes('islam') || x === 'muslim') return 'Islam';
+    if (x.includes('kristen') || x.includes('protestan')) return 'Kristen';
+    if (x.includes('katol') || x.includes('katho')) return 'Katolik';
+    if (x.includes('hindu')) return 'Hindu';
+    if (x.includes('budha') || x.includes('buddha')) return 'Buddha';
+    if (x.includes('kong') || x.includes('khong') || x.includes('confuc')) return 'Konghucu';
+    return String(v).trim();
+}
+function agamaSiswa(s) {
+    let d = s && s.data_tambahan; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+    return normAgama(d && d.bagian_a && d.bagian_a.agama);
+}
+// nama mapel untuk agama tertentu ("" / daftar agama dipisah / bila tak ada agama -> tanpa kata agama)
+const mapelNama = (m, agama) => (m.agama && String(m.nameT || '').includes('{agama}')) ? String(m.nameT).replace('{agama}', agama || '').replace(/\s{2,}/g, ' ') : m.name;
 // nomor kelas dari nama rombel ("Kelas 3 A" -> 3), null bila tidak terbaca
 const kelasDariRombel = nama => { const m = String(nama || '').match(/[1-6]/); return m ? +m[0] : null; };
 

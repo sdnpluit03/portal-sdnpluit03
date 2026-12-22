@@ -322,7 +322,7 @@ window.printBukuInduk = async function(id) {
             ${MAPEL_LIST.map((mObj, idx) => `
                 <tr>
                     <td style="text-align:center;">${idx + 1}</td>
-                    <td>${escHtml(mObj.name)}${mObj.status === 'Pilihan' ? ' *)' : ''}</td>
+                    <td>${escHtml(mObj.agama ? mapelNama(mObj, [...new Set(sems.filter(sm => isMapelActiveInSemester(mObj, sm)).map(sm => { const v = bgMapel(sem[sm] || {}, mObj); return v.agama || ((v.nilai || v.kkm) ? '' : normAgama(a.agama)); }).filter(Boolean))].join('/') || normAgama(a.agama)) : mObj.name)}${mObj.status === 'Pilihan' ? ' *)' : ''}</td>
                     ${sems.map(sm => {
                         if (!isMapelActiveInSemester(mObj, sm)) {
                             return `<td style="background:#e5e7eb;"></td><td style="background:#e5e7eb;"></td>`;

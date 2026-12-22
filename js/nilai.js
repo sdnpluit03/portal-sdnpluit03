@@ -13,6 +13,7 @@ const nl = { sis: [], sisById: {}, sm: 1, rombelNama: '', rec: null, i: 0, key: 
 
 const nlS = v => (v === null || v === undefined) ? '' : String(v);
 const nlKey = i => MAPEL_LIST[i].kode;     // ID angka tetap dari Master Mapel
+const nlNamaMapel = () => { const m = MAPEL_LIST[nl.i]; if (!m.agama) return m.name; const a = [...new Set(nl.sis.map(agamaSiswa).filter(Boolean))]; return mapelNama(m, a.join('/')); };
 const nlNum = s => { const t = nlS(s).trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return isNaN(n) ? null : n; };
 const nlTaLabel = ta => ta ? (ta.nama || ta.nama_ta || ta.tahun_ajaran || ta.kode || ('TA #' + ta.id)) : '-';
 const nlErr = e => /nilai_komponen|bobot_nilai|does not exist|schema cache/i.test((e && e.message) || '') ? 'Tabel nilai belum dibuat. Jalankan sql/r7_nilai.sql di Supabase (SQL Editor), lalu muat ulang halaman.' : ((e && e.message) || 'gagal');
@@ -49,7 +50,7 @@ async function nlMuatAkses() {
     const tokens = r => nlS(r[kol]).split(',').map(x => x.trim()).filter(Boolean);
     const mine = myPg ? rows.filter(x => nlS(x.pegawai_id) === nlS(myPg.id)) : [];
 
-    nl.izin = {};
+    nl.izin = {}; nl.izinAgama = {};
     nl.rombels.forEach(r => {
         const rid = nlS(r.id), s = new Set();
         const guruKelas = ids.includes(nlS(r.wali_kelas_id)) || mine.some(x => nlS(x.rombel_id) === rid && tokens(x).length === 0);
@@ -58,7 +59,13 @@ async function nlMuatAkses() {
             const adaGuruKhusus = rows.some(x => nlS(x.rombel_id) === rid && !mine.includes(x) && tokens(x).some(t => nlCocok(t, i)));
             if (!adaGuruKhusus) s.add(i);
         });
-        mine.filter(x => nlS(x.rombel_id) === rid).forEach(x => tokens(x).forEach(t => MAPEL_LIST.forEach((_, i) => { if (nlCocok(t, i)) s.add(i); })));
+        mine.filter(x => nlS(x.rombel_id) === rid).forEach(x => tokens(x).forEach(t => MAPEL_LIST.forEach((_, i) => {
+            if (!nlCocok(t, i)) return; s.add(i);
+            if (MAPEL_LIST[i].agama) {     // guru agama hanya menilai siswa seagama: "ID@Kristen" = Kristen, tanpa @ = Islam
+                const [a, b] = t.split('@'); let ag = b ? normAgama(b) : (normAgama(a) !== a.trim() && /agama/i.test(a) ? normAgama(a) : 'Islam');
+                (nl.izinAgama[rid + '|' + i] = nl.izinAgama[rid + '|' + i] || new Set()).add(ag || 'Islam');
+            }
+        })));
         if (s.size) nl.izin[rid] = s;
     });
 }
@@ -104,7 +111,7 @@ window.nlLoad = function() {
     document.getElementById('nl-sem').innerHTML = sems.map(sm => `<option value="${sm}">Semester ${sm % 2 ? 'Ganjil' : 'Genap'} (Kelas ${getKelasFromSemester(sm)})</option>`).join('');
     nl.rombelNama = r; nl.rec = nl.byName[r] || null;
     nl.sis = allSiswa.filter(s => s.rombel_saat_ini === r && (s.status_siswa || 'Aktif') === 'Aktif').sort((a, b) => (a.nama_lengkap_siswa || '').localeCompare(b.nama_lengkap_siswa || ''));
-    nl.sisById = Object.fromEntries(nl.sis.map(s => [nlS(s.id), s]));
+    nl.sisSemua = nl.sis;
     nlGantiSem();
 };
 window.nlGantiSem = function() {
@@ -117,8 +124,12 @@ window.nlGantiSem = function() {
 };
 window.nlGantiMapel = async function() {
     const v = document.getElementById('nl-mapel').value;
-    if (v === '') { nl.i = -1; nl.key = ''; return nlRender(); }
+    if (v === '') { nl.i = -1; nl.key = ''; nl.sis = nl.sisSemua || []; nl.sisById = Object.fromEntries(nl.sis.map(s => [nlS(s.id), s])); return nlRender(); }
     nl.i = +v; nl.key = nlKey(nl.i); nl.b = nlBobot(nl.key);
+    // mapel agama: guru agama hanya melihat siswa seagama (admin/TU semua siswa)
+    const ijin = nl.izin !== null && nl.rec && MAPEL_LIST[nl.i].agama ? nl.izinAgama[nlS(nl.rec.id) + '|' + nl.i] : null;
+    nl.sis = ijin ? nl.sisSemua.filter(s => ijin.has(agamaSiswa(s))) : nl.sisSemua;
+    nl.sisById = Object.fromEntries(nl.sis.map(s => [nlS(s.id), s]));
     const err = await nlMuatNilai(); nl.galat = err ? nlErr(err) : '';
     let tertinggi = 0; Object.values(nl.cache).forEach(c => { for (let n = 1; n <= 6; n++) if (nlS(c['UH' + n]) !== '') tertinggi = Math.max(tertinggi, n); });
     nl.uhN = Math.max(+nl.b.jumlah_uh || 3, tertinggi);
@@ -162,7 +173,7 @@ window.nlRender = function() {
     if (nl.galat) { info.innerHTML = ''; grid.innerHTML = `<div class="p-6 text-sm text-red-600 font-semibold">${escHtml(nl.galat)}</div>`; nlBar(); return; }
     if (nl.i < 0 || !nl.key) { info.innerHTML = ''; grid.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">${currentRole === 'admin' ? 'Tidak ada mata pelajaran untuk semester ini.' : 'Kamu belum punya penugasan nilai di kelas ini. Admin mengatur guru mapel di menu Rombel; guru kelas mengikuti wali kelas.'}</div>`; nlBar(); return; }
     const b = nl.b, ta = nl.ta;
-    info.innerHTML = `<span class="font-bold text-slate-700">${escHtml(MAPEL_LIST[nl.i].name)}</span> &bull; Tahun Ajaran ${escHtml(nlTaLabel(ta))} &bull; Bobot: UH <b>${b.uh}%</b>, UTS <b>${b.uts}%</b>, UAS <b>${b.uas}%</b> <span class="text-slate-400">(${b.sumber})</span>${b.kkm !== null ? ` &bull; KKM <b>${b.kkm}</b>` : ''}`;
+    info.innerHTML = `<span class="font-bold text-slate-700">${escHtml(nlNamaMapel())}</span> &bull; Tahun Ajaran ${escHtml(nlTaLabel(ta))} &bull; Bobot: UH <b>${b.uh}%</b>, UTS <b>${b.uts}%</b>, UAS <b>${b.uas}%</b> <span class="text-slate-400">(${b.sumber})</span>${b.kkm !== null ? ` &bull; KKM <b>${b.kkm}</b>` : ''}`;
     if (!nl.sis.length) { grid.innerHTML = '<div class="p-10 text-center text-sm text-slate-400">Belum ada siswa aktif di kelas ini.</div>'; nlBar(); return; }
     const uhCols = []; for (let n = 1; n <= nl.uhN; n++) uhCols.push('UH' + n);
     const kolom = [...uhCols, 'UTS', 'UAS'], th = 'px-2 py-2 text-[11px] font-bold text-center align-bottom';
@@ -174,7 +185,7 @@ window.nlRender = function() {
         : `<td class="px-2 py-1.5 text-center text-slate-600">${nlVal(sid, j) === '' ? '<span class="text-slate-300">–</span>' : escHtml(nlVal(sid, j))}</td>`;
     const body = nl.sis.map((s, n) => {
         const sid = nlS(s.id), h = nlHitungSiswa(sid);
-        return `<tr class="border-t border-slate-100"><td class="px-3 py-1.5 text-slate-400">${n + 1}</td><td class="px-3 py-1.5 font-bold text-slate-900 whitespace-nowrap">${escHtml(s.nama_lengkap_siswa)}</td>`
+        return `<tr class="border-t border-slate-100"><td class="px-3 py-1.5 text-slate-400">${n + 1}</td><td class="px-3 py-1.5 font-bold text-slate-900 whitespace-nowrap">${escHtml(s.nama_lengkap_siswa)}${MAPEL_LIST[nl.i].agama ? ` <span class="ml-1 text-[10px] font-semibold text-slate-400">${escHtml(agamaSiswa(s) || 'agama kosong')}</span>` : ''}</td>`
             + uhCols.map(j => cell(sid, j)).join('') + `<td id="nl-avg-${escHtml(sid)}" class="px-2 py-1.5 text-center text-slate-600">${nlFmt(h.avg)}</td>` + cell(sid, 'UTS') + cell(sid, 'UAS')
             + `<td id="nl-akh-${escHtml(sid)}" class="px-2 py-1.5 text-center font-extrabold">${nlAkhirHtml(h)}</td></tr>`;
     }).join('');
@@ -244,7 +255,7 @@ window.nlKeBukuInduk = async function() {
     if (Object.keys(nl.draft).length) return alert('Simpan dulu nilai yang belum disimpan.');
     const lengkap = nl.sis.map(s => [s, nlHitungSiswa(nlS(s.id))]).filter(([, h]) => h.lengkap && h.akhir !== null);
     if (!lengkap.length) return alert('Belum ada siswa dengan nilai lengkap (UH, UTS, dan UAS).');
-    const nama = MAPEL_LIST[nl.i].name;
+    const nama = nlNamaMapel();
     if (!confirm(`Tulis nilai akhir ${nama} semester ${nl.sm} ke Buku Induk untuk ${lengkap.length} dari ${nl.sis.length} siswa?\nNilai mapel ini di Buku Induk akan ditimpa. Siswa yang belum lengkap tidak diubah.`)) return;
     nl.busy = true; nl.info = null; nlBar();
     const hasil = Object.fromEntries(lengkap.map(([s, h]) => [nlS(s.id), Math.round(h.akhir)]));
@@ -254,7 +265,7 @@ window.nlKeBukuInduk = async function() {
     await Promise.all((fresh || []).map(async f => {
         const ex = px(f.data_tambahan); ex.bagian_g = ex.bagian_g || {}; ex.bagian_g.semester = ex.bagian_g.semester || {};
         const so = ex.bagian_g.semester[nl.sm] = ex.bagian_g.semester[nl.sm] || {}; const mk = bgMigrasi(so), kd = MAPEL_LIST[nl.i].kode;
-        const cur = mk[kd] || {}; mk[kd] = { ...cur, kkm: nl.b.kkm !== null ? String(nl.b.kkm) : (cur.kkm ?? ''), nilai: String(hasil[nlS(f.id)]) };
+        const cur = mk[kd] || {}; mk[kd] = { ...cur, ...(MAPEL_LIST[nl.i].agama ? { agama: agamaSiswa(f) } : {}), kkm: nl.b.kkm !== null ? String(nl.b.kkm) : (cur.kkm ?? ''), nilai: String(hasil[nlS(f.id)]) };
         const { data, error } = await db.from('master_siswa').update({ data_tambahan: ex }).eq('id', f.id).select('id');
         if (error || !data || !data.length) gagal++; else { const loc = allSiswa.find(x => nlS(x.id) === nlS(f.id)); if (loc) loc.data_tambahan = ex; }
     }));

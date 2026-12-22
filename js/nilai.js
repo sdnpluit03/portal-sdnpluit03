@@ -259,7 +259,7 @@ window.nlKeBukuInduk = async function() {
     if (!confirm(`Tulis nilai akhir ${nama} semester ${nl.sm} ke Buku Induk untuk ${lengkap.length} dari ${nl.sis.length} siswa?\nNilai mapel ini di Buku Induk akan ditimpa. Siswa yang belum lengkap tidak diubah.`)) return;
     nl.busy = true; nl.info = null; nlBar();
     const hasil = Object.fromEntries(lengkap.map(([s, h]) => [nlS(s.id), Math.round(h.akhir)]));
-    const { data: fresh, error: e1 } = await db.from('master_siswa').select('id,data_tambahan').in('id', lengkap.map(([s]) => s.id));
+    const { data: fresh, error: e1 } = await db.from('master_siswa').select('id,data_tambahan,agama_siswa').in('id', lengkap.map(([s]) => s.id));
     let gagal = 0;
     if (e1) { nl.busy = false; nl.info = { ok: false, teks: 'Gagal memuat data siswa: ' + e1.message }; return nlBar(); }
     await Promise.all((fresh || []).map(async f => {

@@ -132,7 +132,7 @@ function saveCurrentSemesterGToDraft() {
     const prevSm = draftExtra.bagian_g.semester[currentSemesterG] || {}, mapelK = {};
     MAPEL_LIST.forEach((m, idx) => {
         const kkm = document.getElementById(`gs-kkm-${idx}`).value.trim(), nilai = document.getElementById(`gs-val-${idx}`).value.trim();
-        if (kkm || nilai) { const lama = bgMapel(prevSm, m); mapelK[m.kode] = { ...lama, ...(m.agama && !lama.agama ? { agama: normAgama((document.getElementById('f-agama') || {}).value) } : {}), kkm, nilai }; }
+        if (kkm || nilai) { const lama = bgMapel(prevSm, m); mapelK[m.kode] = { ...lama, ...(m.agama && !lama.agama ? { agama: normAgama((document.getElementById('f-agama') || {}).value) || agamaSiswa(activeEditSiswa) } : {}), kkm, nilai }; }
     });
     draftExtra.bagian_g.semester[currentSemesterG] = {
         ta: document.getElementById('gs-ta').value.trim(),
@@ -184,7 +184,7 @@ function loadSemesterGFromDraft(sm) {
             <tr class="${active ? '' : 'bg-slate-50/80 opacity-55'}">
                 <td class="px-3 py-1.5 text-slate-500 font-semibold">${idx + 1}</td>
                 <td class="px-3 py-1.5 font-medium text-slate-800">
-                    ${escHtml(mObj.agama ? mapelNama(mObj, mVal.agama || normAgama((document.getElementById('f-agama') || {}).value)) : mObj.name)}${badge}
+                    ${escHtml(mObj.agama ? mapelNama(mObj, mVal.agama || normAgama((document.getElementById('f-agama') || {}).value) || agamaSiswa(activeEditSiswa)) : mObj.name)}${badge}
                     ${!active ? `<span class="block text-[10px] text-slate-400 italic">Tidak diajarkan di Kelas ${getKelasFromSemester(sm)}</span>` : ''}
                 </td>
                 <td class="px-2 py-1 text-center">
@@ -269,7 +269,7 @@ window.openEdit = function(id) {
     document.getElementById('f-nisn').value = s.nomor_induk_siswa_nasional || '';
     document.getElementById('f-tempat-lahir').value = s.tempat_lahir_siswa || '';
     document.getElementById('f-tgl-lahir').value = s.tanggal_lahir_siswa || '';
-    document.getElementById('f-agama').value = a.agama || '';
+    document.getElementById('f-agama').value = a.agama || s.agama_siswa || '';
     document.getElementById('f-nik').value = s.nomor_induk_kependudukan_siswa || '';
     document.getElementById('f-kewarganegaraan').value = a.kewarganegaraan || 'WNI';
     document.getElementById('f-bahasa').value = a.bahasa_sehari_hari || 'Bahasa Indonesia';
@@ -498,6 +498,19 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
     const payload = { data_tambahan: draftExtra };
 
     if (isAdmin || isTendik || isSiswa) {
+        payload.agama_siswa = document.getElementById('f-agama').value.trim() || null;
+        payload.kewarganegaraan_siswa = document.getElementById('f-kewarganegaraan').value.trim() || null;
+        payload.jumlah_saudara_kandung_siswa = document.getElementById('f-saudara-kandung').value.trim() || null;
+        payload.jumlah_saudara_tiri_siswa = document.getElementById('f-saudara-tiri').value.trim() || null;
+        payload.jumlah_saudara_angkat_siswa = document.getElementById('f-saudara-angkat').value.trim() || null;
+        payload.penyakit_yang_pernah_diderita_siswa = document.getElementById('f-penyakit').value.trim() || null;
+        payload.nomor_induk_kependudukan_ayah = document.getElementById('b-nik').value.trim() || null;
+        payload.agama_ayah = document.getElementById('b-agama').value.trim() || null;
+        payload.pendidikan_ayah = document.getElementById('b-pendidikan').value.trim() || null;
+        payload.penghasilan_per_bulan_ayah = document.getElementById('b-penghasilan').value.trim() || null;
+        payload.nomor_induk_kependudukan_ibu = document.getElementById('c-nik').value.trim() || null;
+        payload.agama_ibu = document.getElementById('c-agama').value.trim() || null;
+        payload.pendidikan_ibu = document.getElementById('c-pendidikan').value.trim() || null;
         payload.nomor_telepon_siswa = document.getElementById('f-telp').value.trim();
         payload.alamat_siswa = document.getElementById('f-alamat').value.trim();
         payload.rt_siswa = document.getElementById('f-rt').value.trim();

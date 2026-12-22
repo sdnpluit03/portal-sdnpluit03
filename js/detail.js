@@ -72,7 +72,7 @@ window.openDetail = function(id) {
             const num = parseFloat(mv.nilai);
             if (!isNaN(num)) { sum += num; cnt++; }
             return `<div class="flex justify-between py-0.5 border-b border-slate-100 text-xs">
-                <span class="text-slate-600 truncate pr-2">${escHtml(mObj.agama ? mapelNama(mObj, mv.agama || normAgama(a.agama)) : mObj.name)}</span>
+                <span class="text-slate-600 truncate pr-2">${escHtml(mObj.agama ? mapelNama(mObj, mv.agama || agamaSiswa(s)) : mObj.name)}</span>
                 <span class="font-bold text-slate-900 shrink-0">${escHtml(mv.nilai) || '-'}</span>
             </div>`;
         }).join('');
@@ -110,7 +110,7 @@ window.openDetail = function(id) {
             ${row('1b.', 'Nama Panggilan', a.nama_panggilan)}
             ${row('2.', 'Jenis Kelamin', s.jenis_kelamin_siswa)}
             ${row('3.', 'Tempat, Tgl Lahir', `${s.tempat_lahir_siswa || '-'}, ${s.tanggal_lahir_siswa || '-'}`)}
-            ${row('4.', 'Agama', a.agama)}
+            ${row('4.', 'Agama', a.agama || s.agama_siswa)}
             ${row('5.', 'NIK Siswa', s.nomor_induk_kependudukan_siswa)}
             ${row('6.', 'Kewarganegaraan', a.kewarganegaraan)}
             ${row('7.', 'Jumlah Saudara', saudaraText)}

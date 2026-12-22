@@ -80,7 +80,7 @@ function normAgama(v) {
 }
 function agamaSiswa(s) {
     let d = s && s.data_tambahan; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
-    return normAgama(d && d.bagian_a && d.bagian_a.agama);
+    return normAgama(s && s.agama_siswa) || normAgama(d && d.bagian_a && d.bagian_a.agama);     // kolom master_siswa.agama_siswa diutamakan
 }
 // nama mapel untuk agama tertentu ("" / daftar agama dipisah / bila tak ada agama -> tanpa kata agama)
 const mapelNama = (m, agama) => (m.agama && String(m.nameT || '').includes('{agama}')) ? String(m.nameT).replace('{agama}', agama || '').replace(/\s{2,}/g, ' ') : m.name;
@@ -136,10 +136,24 @@ window.switchEditTab = function(tabName) {
     });
 };
 
+// Kolom asli master_siswa yang punya padanan di data_tambahan: [bagian, kunci di data_tambahan, kolom]. Isi data_tambahan didahulukan; bila kosong dipakai isi kolom.
+const SISWA_KOLOM_EXTRA = [
+    ['bagian_a', 'agama', 'agama_siswa'], ['bagian_a', 'kewarganegaraan', 'kewarganegaraan_siswa'],
+    ['bagian_a', 'saudara_kandung', 'jumlah_saudara_kandung_siswa'], ['bagian_a', 'saudara_tiri', 'jumlah_saudara_tiri_siswa'], ['bagian_a', 'saudara_angkat', 'jumlah_saudara_angkat_siswa'],
+    ['bagian_a', 'penyakit_diderita', 'penyakit_yang_pernah_diderita_siswa'],
+    ['bagian_b', 'nik', 'nomor_induk_kependudukan_ayah'], ['bagian_b', 'agama', 'agama_ayah'], ['bagian_b', 'pendidikan', 'pendidikan_ayah'], ['bagian_b', 'penghasilan', 'penghasilan_per_bulan_ayah'], ['bagian_b', 'tanggal_lahir', 'tahun_lahir_ayah'],
+    ['bagian_c', 'nik', 'nomor_induk_kependudukan_ibu'], ['bagian_c', 'agama', 'agama_ibu'], ['bagian_c', 'pendidikan', 'pendidikan_ibu'], ['bagian_c', 'penghasilan', 'penghasilan_per_bulan_ibu'], ['bagian_c', 'tanggal_lahir', 'tahun_lahir_ibu']
+];
 function getExtra(siswa) {
-    return (siswa && typeof siswa.data_tambahan === 'object' && siswa.data_tambahan !== null)
-        ? siswa.data_tambahan
-        : {};
+    const ex = (siswa && typeof siswa.data_tambahan === 'object' && siswa.data_tambahan !== null) ? siswa.data_tambahan : {};
+    if (!siswa) return ex;
+    let out = null;
+    SISWA_KOLOM_EXTRA.forEach(([bag, kunci, kol]) => {
+        const v = siswa[kol]; if (v === undefined || v === null || String(v).trim() === '') return;
+        const cur = (out || ex)[bag], ada = cur && cur[kunci]; if (ada !== undefined && ada !== null && String(ada).trim() !== '') return;
+        if (!out) out = { ...ex }; out[bag] = { ...(out[bag] || {}), [kunci]: v };
+    });
+    return out || ex;
 }
 
 function getFotoUrlBySlot(siswa, slot) {

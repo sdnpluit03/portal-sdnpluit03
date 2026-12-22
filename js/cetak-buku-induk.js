@@ -82,7 +82,7 @@ window.printBukuInduk = async function(id) {
                     <tr><td style="padding-left:14px;">Nama Panggilan</td><td>:</td><td>${escHtml(a.nama_panggilan)} <span style="float:right;font-size:7pt;font-style:italic;">*) Lihat Akta Lahir</span></td></tr>
                     <tr><td>2. Jenis Kelamin</td><td>:</td><td>${escHtml(s.jenis_kelamin_siswa)}</td></tr>
                     <tr><td>3. Kelahiran Tempat, Tgl Lahir</td><td>:</td><td>${escHtml(s.tempat_lahir_siswa)}, ${splitDateBoxes(s.tanggal_lahir_siswa)}</td></tr>
-                    <tr><td>4. Agama</td><td>:</td><td>${escHtml(a.agama)}</td></tr>
+                    <tr><td>4. Agama</td><td>:</td><td>${escHtml(a.agama || s.agama_siswa)}</td></tr>
                     <tr><td>5. Nomor Induk Kependudukan</td><td>:</td><td>)* ${makeBoxes(s.nomor_induk_kependudukan_siswa, 16)}<div style="font-size:6.8pt;font-style:italic;text-align:right;">)* Lihat NIK dari Kartu Keluarga (KK)</div></td></tr>
                     <tr><td>6. Kewarganegaraan</td><td>:</td><td>${escHtml(a.kewarganegaraan)}</td></tr>
                     <tr><td>7. Jumlah Saudara</td><td>:</td><td>Kandung: <b>${escHtml(a.saudara_kandung || '0')}</b> Org &nbsp;|&nbsp; Tiri: <b>${escHtml(a.saudara_tiri || '0')}</b> Org &nbsp;|&nbsp; Angkat: <b>${escHtml(a.saudara_angkat || '0')}</b> Org</td></tr>
@@ -322,7 +322,7 @@ window.printBukuInduk = async function(id) {
             ${MAPEL_LIST.map((mObj, idx) => `
                 <tr>
                     <td style="text-align:center;">${idx + 1}</td>
-                    <td>${escHtml(mObj.agama ? mapelNama(mObj, [...new Set(sems.filter(sm => isMapelActiveInSemester(mObj, sm)).map(sm => { const v = bgMapel(sem[sm] || {}, mObj); return v.agama || ((v.nilai || v.kkm) ? '' : normAgama(a.agama)); }).filter(Boolean))].join('/') || normAgama(a.agama)) : mObj.name)}${mObj.status === 'Pilihan' ? ' *)' : ''}</td>
+                    <td>${escHtml(mObj.agama ? mapelNama(mObj, [...new Set(sems.filter(sm => isMapelActiveInSemester(mObj, sm)).map(sm => { const v = bgMapel(sem[sm] || {}, mObj); return v.agama || ((v.nilai || v.kkm) ? '' : agamaSiswa(s)); }).filter(Boolean))].join('/') || agamaSiswa(s)) : mObj.name)}${mObj.status === 'Pilihan' ? ' *)' : ''}</td>
                     ${sems.map(sm => {
                         if (!isMapelActiveInSemester(mObj, sm)) {
                             return `<td style="background:#e5e7eb;"></td><td style="background:#e5e7eb;"></td>`;
